@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Lean skill catalog",
+    "description": "For DSH 0.2.2-rc.5 only. Replaces the stock standard preset to cap model-facing skill summaries at 120 characters in new sessions. Full instructions remain available. Later overrides take precedence. On customized profiles, change the limit in your own preset instead."
+  }
+}

@@ -1,5 +1,7 @@
 # 代码入口
 
+项目文档入口：[需求](../requirements/README.md)、[原型](../prototypes/README.md)、技术规范（[前端](../technical-specs/frontend.md)、[后端](../technical-specs/backend.md)、[数据库](../technical-specs/database.md)）。新增或优化需求的规则见 [AGENTS.md](../AGENTS.md)。
+
 ## DSH 会话快速录入
 
 新版插件支持查找事情、定位事件和核对原操作回执。`todo_create_event` 与 `todo_complete_event` 共用 Harness Host 单次人工批准流程，可直接新建或完成一条正式事件，不生成草稿。写入使用与查询令牌独立的 `TODO_DSH_DIRECT_TOKEN`，同时配置在后端和 Harness 凭据库；新版后端与插件须配套部署，不需新增数据库迁移，不应变更会话审批策略。插件回归：`node --test code/dsh-todo-capture/test.cjs`（仓库根目录）。
@@ -13,6 +15,10 @@
 REQ-F-022 / PRO-022 / TECH-029 / TEST-026。FastAPI 同一进程提供仅本机 `/mcp`，只接受独立 bearer，工具仅生成和按原 UUID 查询草稿，不处理会话历史或创建正式事件。启用后，草稿可在 To Do 顶栏「事件识别 → DSH 草稿」核对、调整归属并确认创建。默认关闭；配置示例见 [dsh-capture.env.example](../config/dsh-capture.env.example)。显式选择当前账号模型后才允许把选定文本交给该模型；不使用飞书识别的默认配置。
 
 0024 新增草稿表，0025 新增独立确认回执表。本机已部署至 0025，证据见 TEST-026；其他环境启用前停写备份，从 `code/backend` 按授权使用 `uv run --locked python ../scripts/deploy_matter_planning.py --apply --revision 0025 --output <新的备份目录>`；若仍是 0023，先按同一流程升级 0024。普通启动不自动迁移。后端专项 `uv run --locked pytest tests/test_dsh_capture.py tests/test_dsh_capture_review.py`，前端随 `npm --prefix code/frontend-react run test:acceptance` 验证。本机 Harness Desktop 已安装 [会话草稿插件](dsh-todo-capture/README.md)，尚待指定录入模型。插件不提供对话内正式写入能力。
+
+### DSH 精简技能目录（可选）
+
+[精简技能目录插件](dsh-context-lean/README.md)仅适用于 Harness `0.2.2-rc.5` 的未定制标准预设，与会话快速录入插件无依赖关系。已有自定义预设时，应在该预设中修改简介长度，不启用整套替换。
 
 ## 事件前置与当前行动
 
@@ -29,9 +35,9 @@ REQ-F-016 / PRO-016 / TECH-022 / TEST-019。工作台行动行“延期变更”
 ## 当日跟进（REQ-F-017，替代原每日标记入口）
 按PRO-017开发，TECH-023 / TEST-020承接。事项旁纯图标打开居中小窗口，右上角保存与关闭，正文直接输入；同日多条追加。保存时调用已配置模型，明确当前事项的延期与日期/原因通过原文核验后，同事务更新计划、跟进和原延期记录。普通跟进不改工作状态；已保存事项仍可继续追加。未知结果只核对，刷新后恢复操作标识；识别失败可明确选择仅保存跟进。
 
-0018新增action_followups，保留旧标记；旧记录无正文时明确提示。其他环境须停写备份，执行 `uv run --locked python ../scripts/deploy_matter_planning.py --apply --revision 0018 --output <新的备份目录>`（code/backend目录，从0017升级），普通启动不迁移。
+「跟进历史」可从工作台行动行、事件行或事件详情打开。按北京时间倒序展示跨日的已保存跟进；旧记录无正文时明确提示。读取历史不会更改事件、提交跟进或调用模型。0018新增 `action_followups`，保留旧标记；历史入口沿用现有表，不新增迁移。其他环境须停写备份，执行 `uv run --locked python ../scripts/deploy_matter_planning.py --apply --revision 0018 --output <新的备份目录>`（code/backend目录，从0017升级），普通启动不迁移。
 
-验证入口：统一检查；`node code/scripts/verify-daily-follow-up.cjs`（全部HTTP拦截，输出runtime/daily-follow-up-ui）；真实模型合成验证需显式 `TODO_VERIFY_REAL_MODEL=1` 执行 `uv run --locked python ../scripts/verify_follow_up_model.py`。旧verify-daily-review.cjs仅适用于归档的旧标记交互，现行前端以verify-daily-follow-up.cjs为准；原有API兼容测试保留。
+验证入口：后端统一检查覆盖 `test_daily_follow_up.py`；前端完整隔离回归中，`event-drawer.cjs` 检查跨日历史、空记录和读取失败重试，`verify-daily-review.cjs` 检查工作台入口，`verify-daily-follow-up.cjs` 检查当日保存流程。浏览器回归拦截业务请求。真实模型合成验证另需显式 `TODO_VERIFY_REAL_MODEL=1` 执行 `uv run --locked python ../scripts/verify_follow_up_model.py`。
 
 以下0016记录是历史交付，不能当作0018已部署的证据；本轮部署及当前验证结论见TEST-020。
 
@@ -47,11 +53,13 @@ REQ-F-014 / PRO-014 / TECH-020 / TEST-017。事情事件清单的“智能拆解
 
 迁移0015新增账号类型配置与生成依据表。普通启动不自动迁移；本次业务库已经停写备份升级并读回核对，详见TEST-017。后续环境需先备份再显式升级。后端默认测试离线；浏览器检查 `node code/scripts/verify-matter-decomposition.cjs` 完全拦截HTTP，不写真实业务库。前端语法包含 matter-decomposition.js。真实模型仅通过显式 `TODO_VERIFY_REAL_MODEL=1` 运行 `uv run --locked python ../scripts/verify_matter_model.py`，工作目录 code/backend，使用纯合成资料和临时数据库。
 
-编码前阅读 TECH-003、TECH-002。当前实现 REQ-F-001，技术方案 TECH-004，验证 TEST-002。
+编码前阅读上方链接中受影响的技术规范。早期工作数据实现的历史编号为 REQ-F-001（需求）、TECH-004（技术方案）、TEST-002（验证）。
 
 ## 本地启动（PowerShell）
 
-从项目根目录执行下方的[一键启动](#一键启动)，无需手动启动 FastAPI 或 Vite。首次初始化或更新数据库表结构是独立操作，不包含在普通启动中。
+从项目根目录开始。准备 Git、uv、Python 3.11–3.13、Node.js 22.12+、npm 和已授权的 PostgreSQL 数据库。首次配置时，将 [postgresql.env.example](../config/postgresql.env.example) 复制到尚不存在的 `code/.env`，填写数据库连接信息；已有配置不要覆盖。
+
+普通启动不初始化或升级数据库。管理员须先在目标库的 `public` schema 安装与 PostgreSQL 版本兼容的 `pgvector`（扩展名 `vector`），即使不启用向量功能也需要。对已核实的空库，在 `code/backend` 中为同一个授权 PostgreSQL 目标显式配置 `TODO_DATABASE_URL`，先用 `uv run --locked alembic current` 核对目标及版本，再执行 `uv run --locked alembic upgrade head`，完成后再次核对版本。已有业务库升级必须先停写、备份，并另行获授权。不要在命令历史中写入凭据。数据库达到当前 Alembic head 后，执行下方的[一键启动](#一键启动)，无需手动启动 FastAPI 或 Vite。
 
 访问 http://127.0.0.1:8000 ，页面自动连接。本机会话由浏览器自动建立，无需输入令牌。当前业务数据使用 code/.env 配置的 PostgreSQL；旧 backend/data/todo.sqlite3 仅作历史保留。本次浏览器联调写入的名称以「浏览器联调-」标记，不是真实业务数据。
 
@@ -72,7 +80,7 @@ node --check ../frontend-react/public/app.js
 npm --prefix code/frontend-react run test:acceptance
 ```
 
-后端为 FastAPI/SQLAlchemy/Alembic；前端为 React、原生 HTML/CSS 和现有业务控制器，以 Vite 构建后由 FastAPI 同源托管。数据库不在 runtime。更换数据库用 TODO_DATABASE_URL，账户标识用 TODO_OWNER_ID，配置示例见 config。正式 PostgreSQL 需安装 psycopg、迁移与独立验证；修改连接串不会搬运 SQLite 数据。停写后备份 SQLite 文件，禁止用降级删业务表。
+后端为 FastAPI/SQLAlchemy/Alembic；前端为 React、原生 HTML/CSS 和现有业务控制器，以 Vite 构建后由 FastAPI 同源托管。数据库不在 runtime。更换数据库用 TODO_DATABASE_URL，账户标识用 TODO_OWNER_ID，配置示例见 config。业务运行使用 PostgreSQL，驱动已锁定。默认离线测试使用临时 SQLite；直接启动后端且未配置数据库时仍有旧 SQLite 回退，不是日常启动方式。更改连接串不会搬运旧数据。业务库升级须停写并备份，禁止用降级删业务表。
 
 仅限个人本机开发。当前本机会话不是正式账号系统，不直接公开部署。无外部调用。/health/live 是存活探针，/docs 提供 API 契约。
 
@@ -92,12 +100,12 @@ npm --prefix code/frontend-react run test:acceptance
 
 启动入口只接受 PostgreSQL（要求达到当前代码的 Alembic head），另需 Node.js 22.12+ 和 npm。先检查工具和端口，再同步后端依赖、只读核对数据库版本、按 npm 锁文件安装并构建 React；全部通过后才停止同项目、同端口的旧服务。端口释放后仅在 `127.0.0.1` 启动。如果端口被其他程序占用或身份无法核实，直接报错，不停止该进程。
 
-`-SkipSync` 直接使用本项目已安装的 `.venv` 和 `node_modules`，不调用 uv 或安装 npm 依赖，但仍查库并重建 React。`-CheckOnly` 只检查工具、工程和端口，不安装、构建、访问数据库或停服务。普通地址加载 React；旧入口参数不再切换实现。只构建见 [前端说明](frontend-react/README.md)。启动不提供迁移参数；数据库升级须先停写和备份，再按 TECH-013 显式执行。
+`-SkipSync` 直接使用本项目已安装的 `.venv` 和 `node_modules`，不调用 uv 或安装 npm 依赖，但仍查库并重建 React。`-CheckOnly` 只检查工具、工程和端口，不安装、构建、访问数据库或停服务。普通地址加载 React；旧入口参数不再切换实现。只构建见 [前端说明](frontend-react/README.md)。启动不提供迁移参数；按本页的[本地启动](#本地启动powershell)和[数据库规范](../technical-specs/database.md)另行核对并显式执行。
 
 
 ## 飞书来源与 AI（2026-11-13）
 
-云文档在事情/事件中关联，聊天在系统设置中配置；保存授权后应用运行期间周期读取。迁移为 0002—0005（0005 解除旧聊天绑定并暂停），普通启动不迁移。AI 只在单独勾选提交授权后调用 UAIAPI，读取 code/.env 的 TODO_UAIAPI_KEY；模型默认 deepseek-v4-flash-ga-260731。真实密钥不得提交。
+在「当前事情」或「事件详情」打开「关联云文档」，可以查看来源、暂停读取或移除关联；聊天在系统设置中配置。保存授权后，应用运行期间周期读取。迁移为 0002—0005（0005 解除旧聊天绑定并暂停），普通启动不迁移。AI 只在单独勾选提交授权后调用 UAIAPI，读取 code/.env 的 TODO_UAIAPI_KEY；模型默认 deepseek-v4-flash-ga-260731。真实密钥不得提交。
 
 建议确认后才写事件；铃铛配置私聊催办，默认关闭，需核实责任人 open_id、内容和时间。关闭应用不会后台发送。发送不明暂停，不自动重试。聊天当前最多最新20条一页；完整分页仍待补齐；聊天跨模块识别，归属不确定的新行动待人工选择事情。验证与边界见 TEST-005。
 
@@ -106,7 +114,7 @@ npm --prefix code/frontend-react run test:acceptance
 
 ## 删除与换绑（2026-11-14）
 
-迁移 0006 新增删除回执及 SQLite 写入约束，不修改既有业务数据。目标/模块/事情的编辑抽屉中提供删除入口；有下级或关联资料须选择同类接收位置，完整转移后逻辑删除。受影响来源、催办暂停，历史保留。结果不明可点击“核对待确认删除”，同操作不重复执行。统一检查增加 `node --check ../frontend-react/public/deletion.js`。验证见 TEST-006；当前仅支持 SQLite。
+迁移 0006 新增删除回执及 SQLite 写入约束，不修改既有业务数据。目标/模块/事情的编辑抽屉中提供删除入口；有下级或关联资料须选择同类接收位置，完整转移后逻辑删除。受影响来源、催办暂停，历史保留。结果不明可点击“核对待确认删除”，同操作不重复执行。统一检查增加 `node --check ../frontend-react/public/deletion.js`。TEST-006 是 SQLite 阶段的历史验收记录；当前业务运行使用 PostgreSQL。
 
 AI 新事件核对支持目标/模块/事情分别选择及确认新建模块/事情；模型只推荐，确认后一次事务入库。无新迁移，重启服务获取新逻辑。详见 TEST-005 的 SRC-FEISHU-006。
 

@@ -1,0 +1,15 @@
+{
+  "name": "@local/dsh-lean-skill-catalog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Caps skill summaries at 120 characters by replacing the DSH 0.2.2-rc.5 stock standard preset.",
+  "license": "MIT",
+  "engines": { "dsh": "0.2.2-rc.5" },
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "LICENSE"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

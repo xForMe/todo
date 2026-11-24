@@ -13,6 +13,7 @@ const widths = [1440, 1024, 768, 601, 600, 375, 320];
 const screenshotWidths = new Set([1440, 1024, 768, 375]);
 const longModuleName = '跨部门协调与长周期交付计划'.repeat(7);
 const bothName = '宣传册制定 <样稿 & 审校>';
+const longDescription = '合成发布说明，包含需求、优化和待处理事项。'.repeat(20) + '说明末尾。';
 const item = (id, type, parent, name, fields = {}) => ({
   id, type, parent, name, status: 'notStarted', version: 1, ...fields,
 });
@@ -25,14 +26,16 @@ const fixtureItems = [
   item('m3', 'module', 'g1', '团队协作'),
   item('m4', 'module', 'g1', longModuleName),
   item('m5', 'module', 'g2', '服务保障'),
+  item('tc', 'thing', 'm1', '已完成的宣传事情', { status: 'completed' }),
+  item('tm', 'thing', 'm3', '已完成的团队事情', { status: 'completed' }),
   item('t1', 'thing', 'm1', bothName, {
     status: 'working', description: '合成说明 <仅用于测试>', owner: '测试负责人',
     planStart: '2026-11-18', planEnd: '2026-11-20',
   }),
   item('t2', 'thing', 'm2', '交付清单'),
-  item('t3', 'thing', 'm1', '联络合作方'),
+  item('t3', 'thing', 'm1', '联络合作方', { description: longDescription }),
   item('t4', 'thing', 'm1', '存档视觉素材'),
-  item('t5', 'thing', 'm1', '整理参考资料'),
+  item('t5', 'thing', 'm1', '整理参考资料', { status: 'cancelled' }),
   item('e1', 'event', 't1', '准备宣传材料'),
   item('e2', 'event', 't2', '核对交付节点'),
   item('e3', 'event', 't3', '确认合作窗口'),
@@ -44,7 +47,7 @@ const priorityStates = [
   { id: 't4', priority: 3, due: false, version: 1 },
   { id: 't5', priority: 4, due: false, version: 1 },
 ];
-const attentionStates = ['t1', 't4'].map(item_id => ({ item_id, enabled: true }));
+const attentionStates = ['t1', 't4', 'tc'].map(item_id => ({ item_id, enabled: true }));
 const sourceSuggestions = [{
   id: 'syn-source', thing_id: 't1', state: 'pending', action: 'new', source_kind: 'document',
   body: JSON.stringify({ name: '合成候选 <核对>', evidence: '来自合成来源 & 不落库',
@@ -52,7 +55,7 @@ const sourceSuggestions = [{
 }];
 
 async function intercept(context, page) {
-  const fixture = { items: fixtureItems, failItems: false, failStructure: null };
+  const fixture = { items: fixtureItems, attention: attentionStates, failItems: false, failStructure: null };
   const problems = [];
   page.on('pageerror', error => problems.push(error.message));
   await context.routeWebSocket('**/*', socket => {
@@ -76,7 +79,7 @@ async function intercept(context, page) {
       }
       const priorities = { week: '2026-11-16', items: priorityStates.filter(row => items.some(x => x.id === row.id)) };
       const snapshot = {
-        items, priorities, attention: attentionStates.filter(row => items.some(x => x.id === row.item_id)),
+        items, priorities, attention: fixture.attention.filter(row => items.some(x => x.id === row.item_id)),
         branches: [], links: [], dependencies: [], today: '2026-11-19',
       };
       const reads = {
@@ -162,6 +165,18 @@ async function verifyLayout(page, work, modules) {
       return left >= 0 && right <= innerWidth + 1 && width > 0 && height > 0;
     }));
     assert.ok(fits, `workspace regions fit the viewport at ${width}px`);
+    const descriptions = await work.locator('#things .thing p').evaluateAll(items => items.map(node => {
+      const style = getComputedStyle(node);
+      return {
+        lines: Math.round(node.getBoundingClientRect().height / parseFloat(style.lineHeight)),
+        clipped: node.scrollHeight > node.clientHeight,
+        clamp: style.webkitLineClamp,
+      };
+    }));
+    assert.deepEqual(descriptions, [
+      { lines: 1, clipped: false, clamp: '2' },
+      { lines: 2, clipped: true, clamp: '2' },
+    ], `short descriptions fit and long descriptions are ellipsized at ${width}px`);
     if (screenshotWidths.has(width)) {
       await page.screenshot({ path: path.join(output, `react-${width}.png`), fullPage: true });
     }
@@ -189,6 +204,7 @@ async function exercise(page, fixture) {
   const tags = name => thing(name).locator('xpath=preceding-sibling::*[1][contains(@class, "priorityTags")]');
   const due = panel.getByRole('checkbox', { name: '仅本周待评估', exact: true });
   const watched = panel.getByRole('checkbox', { name: '仅关注', exact: true });
+  const completed = panel.getByRole('checkbox', { name: '显示已完成', exact: true });
   const events = work.locator('.workspace > #events.panel');
   const refresh = work.getByRole('button', { name: '刷新数据', exact: true });
   const notice = page.locator('#notice');
@@ -213,11 +229,11 @@ async function exercise(page, fixture) {
       await state.dispose();
     }
   };
-  const assertEmpty = async label => {
+  const assertEmpty = async (label, canAdd = label === '暂无事情') => {
     await things.getByText(label, { exact: true }).waitFor();
     await events.getByText('未选择事情', { exact: true }).waitFor();
     assert.equal(await panel.locator('#thingCount').innerText(), '0');
-    assert.equal(await panel.locator('#addThing').isDisabled(), label !== '暂无事情');
+    assert.equal(await panel.locator('#addThing').isEnabled(), canAdd);
   };
   const closeWithEscape = async dialog => {
     await page.keyboard.press('Escape');
@@ -246,7 +262,9 @@ async function exercise(page, fixture) {
   assert.ok(await brand.isChecked());
   assert.equal(await goal.inputValue(), 'g1');
   assert.match(await crumb.innerText(), /工作空间\s*\/\s*目标与事情\s*\/\s*树立行业标杆\s*\/\s*品牌宣传$/);
+  assert.equal(await completed.isChecked(), false);
   assert.deepEqual(await allNames(), [bothName, '联络合作方', '存档视觉素材', '整理参考资料']);
+  assert.equal(await thing('整理参考资料').locator('.status').innerText(), '已取消');
   assert.deepEqual(await visibleNames(), await allNames());
   assert.equal(await panel.locator('#thingCount').innerText(), '4');
   assert.equal(await things.locator('.thing.active strong').innerText(), bothName);
@@ -280,6 +298,9 @@ async function exercise(page, fixture) {
 
   await thing('联络合作方').press('Enter');
   await assertEvents('联络合作方', '确认合作窗口');
+  const fullDescription = events.locator('.detailTitle p');
+  assert.equal(await fullDescription.textContent(), longDescription);
+  assert.ok(await fullDescription.evaluate(node => node.scrollHeight <= node.clientHeight), 'Detail keeps the full description visible');
   assert.equal(await things.locator('.thing.active strong').innerText(), '联络合作方');
   await tags('联络合作方').getByRole('button', { name: '重要不紧急', exact: true }).click();
   const priority = page.locator('#priorityDrawer');
@@ -299,8 +320,68 @@ async function exercise(page, fixture) {
   await assertEvents(bothName, '准备宣传材料');
   await due.uncheck();
   assert.deepEqual(await visibleNames(), [bothName, '存档视觉素材']);
+  await completed.focus();
+  await page.keyboard.press('Space');
+  assert.ok(await completed.isChecked());
+  assert.deepEqual(await visibleNames(), ['已完成的宣传事情', bothName, '存档视觉素材']);
+  await due.check();
+  assert.deepEqual(await visibleNames(), [bothName]);
+  await due.uncheck();
   await watched.uncheck();
-  assert.deepEqual(await visibleNames(), await allNames());
+  assert.equal(await panel.locator('#thingCount').innerText(), '5');
+  assert.equal(await thing('已完成的宣传事情').locator('.status').innerText(), '已完成');
+  await thing('已完成的宣传事情').click();
+  await events.getByRole('heading', { name: '已完成的宣传事情', exact: true }).waitFor();
+  await completed.uncheck();
+  assert.deepEqual(await visibleNames(), [bothName, '联络合作方', '存档视觉素材', '整理参考资料']);
+  await assertEvents(bothName, '准备宣传材料');
+
+  // The first unfinished matter is due but not watched. Only the later matter matches both.
+  fixture.attention = ['t3', 't4', 'tc'].map(item_id => ({ item_id, enabled: true }));
+  await page.evaluate(() => loadWorkbench());
+  const completedName = '已完成的宣传事情';
+  await completed.check();
+  await watched.check();
+  await thing(completedName).click();
+  await due.check();
+  assert.deepEqual(await visibleNames(), ['联络合作方']);
+  await events.getByRole('heading', { name: completedName, exact: true }).waitFor();
+  await completed.uncheck();
+  await assertEvents('联络合作方', '确认合作窗口');
+  assert.equal(await things.locator('.thing.active:visible strong').innerText(), '联络合作方');
+
+  // Each filter has a candidate by itself, but no unfinished matter matches both.
+  fixture.attention = ['t4', 'tc'].map(item_id => ({ item_id, enabled: true }));
+  await page.evaluate(() => loadWorkbench());
+  await due.uncheck();
+  await completed.check();
+  await thing(completedName).click();
+  await due.check();
+  await events.getByRole('heading', { name: completedName, exact: true }).waitFor();
+  await completed.uncheck();
+  const assertNoMatchingMatter = async () => {
+    await things.getByText('没有符合筛选条件的事情', { exact: true }).waitFor();
+    await events.getByText('未选择事情', { exact: true }).waitFor();
+    assert.equal(await things.locator('.thing.active').count(), 0);
+    assert.ok(await due.isChecked() && await watched.isChecked());
+  };
+  await assertNoMatchingMatter();
+  await page.evaluate(() => loadWorkbench());
+  await assertNoMatchingMatter();
+  await watched.uncheck();
+  await assertEvents(bothName, '准备宣传材料');
+  assert.ok(await due.isChecked());
+  await due.uncheck();
+  fixture.attention = attentionStates;
+
+  await modules.getByText('团队协作', { exact: true }).click();
+  await assertEmpty('已完成的事情已隐藏', true);
+  await completed.check();
+  await events.getByRole('heading', { name: '已完成的团队事情', exact: true }).waitFor();
+  await completed.uncheck();
+  await assertEmpty('已完成的事情已隐藏', true);
+  await modules.getByText('品牌宣传', { exact: true }).click();
+  await assertEvents(bothName, '准备宣传材料');
   await assertOwnership(page);
 
   fixture.failStructure = 'e1';

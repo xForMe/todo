@@ -308,7 +308,9 @@ async function assertDrawerOwnership(drawer, selectors) {
       blockedRequests.push(`Unexpected WebSocket: ${socket.url()}`);
       return socket.close();
     });
-    const items = [['g','goal',null,'年度目标'],['m','module','g','交付模块'],['t','thing','m','合同签约']].map(([id,type,parent,name])=>({id,type,parent,name,description:'',owner:'',planStart:'',planEnd:'',status:'notStarted',version:1}));
+    const items = [['g','goal',null,'年度目标'],['m','module','g','交付模块'],
+      ['t','thing','m','合同签约','completed'],['active','thing','m','准备交付']]
+      .map(([id,type,parent,name,status='notStarted'])=>({id,type,parent,name,description:'',owner:'',planStart:'',planEnd:'',status,version:1}));
     const proposal = {name:'培训宣传册制定',owner:'',plan_end:'',status:'notStarted',evidence:'请准备培训宣传册',thing_id:'t'};
     let suggestions = [{id:'s',source_id:'src',source_kind:'chat',thing_id:'t',state:'pending',action:'new',body:JSON.stringify(proposal)}];
     let failure = false, unmatched = [], sources = [], sourceReads = 0;
@@ -414,6 +416,11 @@ async function assertDrawerOwnership(drawer, selectors) {
     assert.equal(bundleRequests,react?1:0);
     await assertShellOwnership(page);
     await assertShellEntrypoints(page);
+    const work = page.locator('#workPage');
+    const completed = work.getByRole('checkbox',{name:'显示已完成',exact:true,includeHidden:true});
+    const contract = work.locator('#things .thing').filter({hasText:'合同签约'});
+    assert.equal(await completed.isChecked(),false);
+    assert.equal(await contract.count(),0,'Completed matter stays hidden before confirmation');
     assert.equal(writes.length,0,'navigation, settings and candidate opening must not write');
     assert.equal(await drawer.isVisible(), false);
     assert.equal(await page.locator('#globalWorkbench #chatResults').count(),0);
@@ -542,10 +549,19 @@ async function assertDrawerOwnership(drawer, selectors) {
     assert.equal(await entry.textContent(),'事件识别暂无待确认');
     assert.match(await page.locator('#chatResults').innerText(),/暂无待确认/);
     assert.equal(await page.evaluate(()=>wbSnapshot.items.find(x=>x.id==='e')?.name),edited.name);
+    assert.equal(await completed.isChecked(),true,'Confirmation reveals the verified completed matter');
+    assert.equal(await page.evaluate(()=>selection.thing),'t');
+    assert.equal(await contract.evaluate(node=>node.classList.contains('active')),true);
     suggestions=[{id:'s2',source_kind:'chat',thing_id:'t',state:'pending',action:'new',body:JSON.stringify(proposal)}];
     await page.evaluate(()=>refreshSuggestions());
-    await page.getByRole('button',{name:'定位事情',exact:true}).click();
-    await page.waitForFunction(()=>wbView==='work');
+    await drawer.getByRole('button',{name:'关闭',exact:true}).click();
+    await page.getByRole('button',{name:'目标与事情',exact:true}).click();
+    await completed.uncheck();
+    await work.locator('#events').getByRole('heading',{name:'准备交付',exact:true}).waitFor();
+    await entry.click();
+    await drawer.getByRole('button',{name:'定位事情',exact:true}).click();
+    await contract.waitFor();
+    assert.equal(await completed.isChecked(),true,'Explicit locate also reveals a hidden completed matter');
     assert.equal(await page.evaluate(()=>selection.thing),'t');
     assert.equal(await drawer.isVisible(),false);
     assert.equal(await entry.isVisible(),true);

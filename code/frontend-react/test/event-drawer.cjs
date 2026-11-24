@@ -14,6 +14,7 @@ const currentName = '样稿评审 <原样 & 保留>';
 const closedName = '已完成的历史会议';
 const predecessorName = '准备评审材料';
 const description = '合成事件说明 <不解析为 HTML>';
+const historyText = '完成跨日复核 <保留原文>';
 const suggestions = [
   { name: '模型候选 <拟定>', description: '建议说明 & 资料', reason: '第一项合成理由' },
   { name: '模型候选二', description: '不应写入', reason: '第二项合成理由' },
@@ -44,7 +45,7 @@ async function intercept(context, page) {
   const priorities = { week: '2026-11-16', items: [] };
   const snapshot = () => ({ items, priorities, today: '2026-11-19', attention: [], branches, links, dependencies });
   const preview = gate();
-  let revision = 0, itemReads = 0, nextModel, nextWrite, nextReceipt, failItems = false;
+  let revision = 0, itemReads = 0, nextModel, nextWrite, nextReceipt, failItems = false, failHistory = true;
   page.on('pageerror', error => problems.push(error.message));
   page.on('request', request => {
     const { pathname } = new URL(request.url());
@@ -102,6 +103,26 @@ async function intercept(context, page) {
         return route.fulfill({ json: receipt });
       }
       if (method !== 'GET') return reject('Unexpected request');
+      const historyId = /^\/api\/items\/(active|past|pre)\/follow-up-history$/.exec(pathname)?.[1];
+      if (historyId) {
+        if (historyId === 'active' && failHistory) {
+          failHistory = false;
+          return route.fulfill({ status: 503, json: { detail: '模拟暂不可用' } });
+        }
+        const record = (id, day, time, content, extra) => ({
+          id, item_id: historyId, day, created_at: `${day}T${time}:00+08:00`, content,
+          old_end: '', new_end: '', note: '', image_ids: [], ...extra,
+        });
+        return route.fulfill({ json: {
+          event_name: items.find(item => item.id === historyId).name,
+          records: historyId === 'pre' ? [] : [
+            record('latest', '2026-11-19', '13:45', historyText, { image_ids: ['attachment'] }),
+            record('same-day', '2026-11-19', '09:00', '同日早间记录'),
+            record('older', '2026-11-17', '15:30', '较早记录', { old_end: '2026-11-18', new_end: '2026-11-25' }),
+          ],
+          legacy_markers: historyId === 'pre' ? [] : [{ day: '2026-11-18', reviewed_at: '2026-11-18T10:00:00+08:00' }],
+        } });
+      }
       if (action === 'structure' && items.some(row => row.type === 'event' && row.id === id)) {
         return route.fulfill({ json: { ...snapshot(), events: items.filter(row => row.type === 'event'), snapshot: fingerprint(revision) } });
       }
@@ -297,6 +318,10 @@ async function exercise(page, fixture) {
   };
   const manualFields = Object.fromEntries(Object.entries(childFields).map(([key, id]) => [key, `#${id}`]));
 
+  // Freeze app timers before navigation. The drawer assertions still record every API request,
+  // but the unrelated source and reminder polls cannot fire during a hint or history interaction.
+  await page.clock.install({ time: new Date('2026-11-19T03:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-19T03:01:00Z'));
   await Promise.all([
     page.waitForRequest(`${origin}${bundle}`),
     page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' }),
@@ -343,6 +368,36 @@ async function exercise(page, fixture) {
   await page.mouse.move(1, 1);
   await noIconHint();
   assert.deepEqual(apiRequests.slice(pageHintStart), [], 'Focusing, hovering and dismissing a page hint must not call the API');
+
+  const history = page.getByRole('dialog', { name: '跟进历史' });
+  const historyClose = history.getByRole('button', { name: '关闭跟进历史', exact: true });
+  const historyEntry = rowAction(currentName, `查看跟进历史：${currentName}`);
+  const historyStart = apiRequests.length;
+  await historyEntry.press('Enter');
+  await text(history, '读取失败：模拟暂不可用');
+  await history.getByRole('button', { name: '重新读取' }).click();
+  await text(history, historyText);
+  assert.deepEqual(await history.locator('.followHistoryDay h3').allTextContents(), ['2026-11-19', '2026-11-18', '2026-11-17']);
+  assert.deepEqual(await history.locator('.dailyEntry p').allTextContents(), [historyText, '同日早间记录', '较早记录']);
+  await text(history, '10:00 · 旧梳理标记，无跟进正文');
+  await text(history, '附图 1 张');
+  await text(history, '截止时间 2026-11-18 → 2026-11-25 · 已加入延期记录');
+  assert.equal(await history.locator('textarea, input, [type="submit"]').count(), 0);
+  await page.setViewportSize({ width: 375, height: 667 });
+  assert.ok(await history.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth &&
+    dialog.getBoundingClientRect().left >= 0 && dialog.getBoundingClientRect().right <= innerWidth));
+  await page.screenshot({ path: path.join(output, 'react-follow-history-375.png') });
+  await page.keyboard.press('Escape');
+  await hidden(history);
+  assert.ok(await historyEntry.evaluate(el => el === document.activeElement));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rowAction(predecessorName, `查看跟进历史：${predecessorName}`).click();
+  await text(history, '暂无跟进记录');
+  await historyClose.click();
+  await hidden(history);
+  assert.deepEqual(apiRequests.slice(historyStart), [
+    'GET /api/items/active/follow-up-history', 'GET /api/items/active/follow-up-history', 'GET /api/items/pre/follow-up-history',
+  ], 'Opening, retrying and closing history only read the selected event');
 
   await rowAction(currentName, '详情').click();
   await heading('事件详情').waitFor();
@@ -503,6 +558,14 @@ async function exercise(page, fixture) {
   await heading(closedName).waitFor();
   await text(content, '已完成');
   assert.equal(await button('当日跟进').count(), 0);
+  const detailHistoryEntry = button('查看跟进历史');
+  await detailHistoryEntry.click();
+  await text(history, closedName);
+  await text(history, historyText);
+  await historyClose.click();
+  await hidden(history);
+  assert.ok(await detailHistoryEntry.evaluate(el => el === document.activeElement));
+  assert.ok(await drawer.isVisible(), 'Closing history returns to the existing completed-event details');
   await button('拆分').click();
   await text(content, '请先通过编辑手动重开当前事件，再拆分。');
   assert.equal(await form.count(), 0);

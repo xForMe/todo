@@ -13,7 +13,7 @@ const frontend = path.resolve(__dirname, '../frontend-react/public');
 const output = path.resolve(__dirname, `../../runtime/drawer-dismiss-ui${react ? '-react' : ''}`);
 const widths = [1440, 1024, 768, 375];
 const expectedDrawers = ['editor', 'sourceDrawer', 'suggestionDrawer', 'followDrawer', 'pendingDrawer',
-  'eventDrawer', 'moveDrawer', 'priorityDrawer', 'workbenchDrawer', 'eventRecognitionDrawer', 'dailyFollowDialog',
+  'eventDrawer', 'moveDrawer', 'priorityDrawer', 'workbenchDrawer', 'eventRecognitionDrawer', 'dailyFollowDialog', 'followHistoryDialog',
   'memoryDrawer', 'workingMemoryDrawer', 'memoryCandidatesDrawer', 'matterPlanningDrawer', 'planDrawer', 'imageDrawer', 'imageViewer'];
 const day = '2026-11-19';
 const items = [
@@ -40,6 +40,7 @@ const apiReads = {
   [imageList]: { event: item, images: [{ id: 'fixture-image', name: imageName, state: 'ready',
     size: imagePixel.length, mime: 'image/png', revision: 1, created_at: `${day}T00:00:00Z`, url: `${origin}${imageAsset}` }] },
   '/api/items/e/daily-follow-ups': { item, day, records: [], revision: 0 },
+  '/api/items/e/follow-up-history': { event_name: item.name, records: [], legacy_markers: [] },
   '/api/items/e/plan-history': { item, baseline: { scheduled: false, incomplete: false }, records: [] },
   '/api/items/e/deletion': { item, requires_target: false, documents: 0, suggestions: 0, reminders: 0, relations: [] },
 };
@@ -153,6 +154,11 @@ async function openDrawer(page, drawer, id) {
     await page.getByRole('button', { name: `当日跟进：${item.name}`, exact: true }).click();
     await drawer.locator('#dailyContext').getByText(item.name, { exact: true }).waitFor();
     await assertOwner(drawer.locator('#dailyContent'), 'daily follow-up field');
+  } else if (id === 'followHistoryDialog') {
+    const entry = page.getByRole('button', { name: `查看跟进历史：${item.name}`, exact: true });
+    await entry.click();
+    await drawer.getByText('暂无跟进记录', { exact: true }).waitFor();
+    await assertOwner(drawer.getByRole('heading', { name: '跟进历史' }), 'follow-up history heading');
   } else if (id === 'planDrawer') {
     await page.getByRole('button', { name: `延期变更：${item.name}`, exact: true }).click();
     await drawer.locator('#newPlanEnd').waitFor();

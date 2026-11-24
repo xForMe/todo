@@ -5,6 +5,7 @@ const paths = {
   cancel: 'M6 6l12 12M18 6 6 18',
   save: 'm5 12 4 4L19 6',
   history: 'M12 5v14M5 12h14',
+  memory: 'M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 17h15M8 7h7M8 11h5',
   move: 'M4 5h8M4 5v14h8M10 12h11m-5-5 5 5-5 5',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
 };
@@ -23,9 +24,16 @@ function EditorButton({ icon, label, onShowTip, onHideTip, onAction, type = 'but
 
 export function WorkEditor({ session, title, context, fields, work, error, busy, plan, labels, actions, onCancel, onHistory, onShowTip, onHideTip }) {
   const tips = { onShowTip, onHideTip };
+  const headerActions = actions.filter(action => action.inHeader);
+  const renderAction = ({ id, label, icon, className, hidden, run }) => icon ?
+    <EditorButton key={id} {...tips} id={id} icon={icon} label={label} className={className} hidden={hidden} onAction={run} /> :
+    <button key={id} type="button" id={id} hidden={hidden} onClick={run}>{label}</button>;
   // Inputs remount on open; the attachment root stays stable.
   return <>
-    <h2 id="formTitle">{title}</h2>
+    <header className="editorHeading">
+      <h2 id="formTitle">{title}</h2>
+      {headerActions.length > 0 && <div className="editorHeaderActions">{headerActions.map(renderAction)}</div>}
+    </header>
     <p id="formContext">{context}</p>
     <label htmlFor="name">名称 <span className="error">*</span></label>
     <input id="name" key={`name:${session}`} maxLength={120} autoComplete="off" defaultValue={fields.name} />
@@ -62,9 +70,7 @@ export function WorkEditor({ session, title, context, fields, work, error, busy,
     </div>
     <div id="formError" className="error" role="alert">{error}</div>
     <div className="actions">
-      {actions.map(({ id, label, icon, className, hidden, run }) => icon ?
-        <EditorButton key={id} {...tips} id={id} icon={icon} label={label} className={className} hidden={hidden} onAction={run} /> :
-        <button key={id} type="button" id={id} hidden={hidden} onClick={run}>{label}</button>)}
+      {actions.filter(action => !action.inHeader).map(renderAction)}
       <EditorButton {...tips} icon="cancel" label="取消" onAction={onCancel} />
       <EditorButton {...tips} icon="save" label="保存" className="primary" id="save" type="submit" disabled={busy} />
     </div>

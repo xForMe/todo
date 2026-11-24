@@ -95,7 +95,8 @@ async function finishDeletion(result) {
   db.items = await api('/items');
   saveDeleteIntent(null);
   const target = get(result.target_id);
-  if (target) {
+  if (target?.type === 'thing') selectReadbackMatter(target.id);
+  else if (target) {
     for (let item = target; item; item = get(item.parent)) selection[item.type] = item.id;
   }
   deletionView = null;

@@ -1,11 +1,11 @@
 import React from 'react';
 import { WorkbenchIcon as Icon } from './workbench-icons.jsx';
+import { FollowHistoryButton } from './daily-drawer.jsx';
 
 const actionPaths = {
   add: 'M12 5v14M5 12h14',
   ai: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3z',
   detail: 'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5',
-  document: 'M5 3h9l5 5v13H5zM14 3v5h5M8 12h8M8 16h8',
   edit: 'm16 3 5 5-12 12-6 1 1-6L16 3Zm-3 3 5 5',
   split: 'M12 3v6M5 17v-4h14v4M12 9v4M2 17h6v4H2zM16 17h6v4h-6z',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
@@ -105,10 +105,9 @@ function EventActions({ event, structured, actions }) {
   const quiet = structured ? undefined : 'quiet';
   const reminderTitle = followTitle || '自动催办';
   return <div className="eventActions">
-    {structured && <>
-      <ActionButton actions={actions} icon="split" label="拆分" onAction={() => actions.event(id, 'split')} />
-      <ActionButton actions={actions} icon="detail" label="详情" onAction={() => actions.event(id)} />
-    </>}
+    <FollowHistoryButton id={id} name={name} onOpen={actions.followHistory} />
+    {structured && <ActionButton actions={actions} icon="split" label="拆分" onAction={() => actions.event(id, 'split')} />}
+    <ActionButton actions={actions} icon="detail" label="详情" onAction={() => actions.event(id)} />
     <ActionButton actions={actions} className={quiet} icon="edit" label={structured ? '编辑事件' : '编辑'}
       onAction={() => actions.openForm('event', id)} />
     {structured && <>
@@ -120,7 +119,6 @@ function EventActions({ event, structured, actions }) {
         aria-label="前置事件" data-dependency-event={id} data-dependency-settings=""><Icon name="link" /></button>}
       <ActionButton actions={actions} className="danger" icon="trash" label="删除事件" onAction={() => actions.delete(id)} />
     </>}
-    <ActionButton actions={actions} className={quiet} icon="document" label="云文档" onAction={() => actions.sources(id)} />
     <TippedButton actions={actions} onAction={() => actions.follow(id)} tip={reminderTitle} type="button"
       className={structured ? 'followBell' : 'quiet followBell'} data-event={id}
       title={reminderTitle} aria-label="自动催办">

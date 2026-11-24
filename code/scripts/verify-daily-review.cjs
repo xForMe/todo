@@ -129,8 +129,9 @@ const widths=[1440,1024,768,375];
   const pending=()=>page.waitForFunction(()=>!dailyBusy&&!!dailyPending);
   const assertIconOnly=async i=>{
    assert.equal(await mark(i).count(),1);
-   assert.equal(await rows.locator('.dailyAction button').count(),1,'Reviewed rows only provide the follow-up entry');
-   assert.equal(await rows.locator('.dailyAction').innerText(),'','Reviewed rows keep an icon, not a time or action text');
+   assert.equal(await rows.locator('.dailyAction .dailyMark').count(),1,'Reviewed rows keep the original follow-up entry');
+   assert.equal(await mark(i).innerText(),'','The follow-up entry stays icon-only');
+   assert.equal(await rows.getByRole('button',{name:`查看跟进历史：${name(i)}`,exact:true}).count(),1,'Reviewed rows also expose read-only history');
    assert.equal(await rows.locator('.dailyTime').count(),0,'Time now belongs to the follow-up record');
    assert.equal(await noUndo(),0,'Neither the workbench nor the dialog provides an undo entry');
   };

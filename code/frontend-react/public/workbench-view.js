@@ -9,7 +9,7 @@ let wbEventDrawerReact = null;
 let wbEventDrawerView = null;
 const wbRequiredReactMounts = [
   'mount', 'mountNotice', 'mountIconHint', 'mountSelection', 'mountDependencyWaiting', 'mountEvents',
-  'mountEditor', 'mountEventDrawer', 'mountPlanDrawer', 'mountDailyDrawer', 'mountPriorityDrawer',
+  'mountEditor', 'mountEventDrawer', 'mountPlanDrawer', 'mountDailyDrawer', 'mountFollowHistory', 'mountPriorityDrawer',
   'mountMoveDrawer', 'mountDeleteDrawer', 'mountSourceDrawer', 'mountFollowDrawer', 'mountRecognitionDrawer',
   'mountSuggestionDrawer', 'mountImageDrawer', 'mountImageViewer', 'mountInlineImages', 'mountImageStorage',
   'mountModelCatalog', 'mountMatterPlanningSplit', 'mountMatterPrompts', 'mountSettingsShell',
@@ -57,6 +57,7 @@ function wbMountReactFrontend(react) {
   wbMountEventDrawer(react.mountEventDrawer);
   mountPlanDrawer(react.mountPlanDrawer);
   mountDailyDrawer(react.mountDailyDrawer);
+  mountFollowHistory(react.mountFollowHistory);
   mountPriorityDrawer(react.mountPriorityDrawer);
   mountMoveDrawer(react.mountMoveDrawer);
   mountDeleteDrawer(react.mountDeleteDrawer);
@@ -88,7 +89,12 @@ function wbDrawEventDrawer(patch) {
   wbEventDrawerView = { ...wbEventDrawerView, ...patch };
   wbEventDrawerReact({ model: wbEventDrawerView, chrome: eventChromeModel(), actions: {
     close: closeEvent, images: id => todoImages.open(id), recover: recoverEvent, retry: retryEvent,
-    daily: id => setDailyReview(id, true), plan: openPlanChange, edit: openWorkbenchEditor,
+    daily: id => setDailyReview(id, true), followHistory: openFollowHistory, plan: openPlanChange, edit: openWorkbenchEditor,
+    sources: id => {
+      if (!eventDialog.open || eventBusy || eventPending || eventDialog.dataset.mode !== 'detail' ||
+        id !== eventContext || get(id)?.type !== 'event') return;
+      return openSources(id);
+    },
     remove: openDeletion, openEvent, move: openEventMove, submitChildren: saveChildren,
     generate: generateSplit, showTip, hideTip,
   } });
@@ -120,11 +126,44 @@ function wbUpdateEditorView(patch) {
   wbEditorReact(wbEditorView);
 }
 
+function wbMatchesThingFilters(priority, watched) {
+  return (!priorityDueOnly || !!priority?.due) && (!wbOnly || watched);
+}
+
+function wbUnhideCompletedMatter(id) {
+  if (priorityDueOnly && !priorityData?.items?.find(item => item.id === id)?.due) priorityDueOnly = false;
+  if (wbOnly && !wbWatched(id)) wbOnly = false;
+}
+
+function wbSelectMatchingThing() {
+  const priorities = new Map((priorityData?.items || []).map(item => [item.id, item]));
+  const fallback = selection.module && children('thing', selection.module).find(item =>
+    thingVisibleByStatus(item) && wbMatchesThingFilters(priorities.get(item.id), wbWatched(item.id)));
+  selection.thing = fallback?.id ?? null;
+  emptyThingModule = fallback ? null : selection.module;
+}
+
+function wbSetShowCompleted(value) {
+  showCompletedThings = value;
+  const selected = get(selection.thing);
+  if (!value && selected && statusOf(selected) === 'completed') wbSelectMatchingThing();
+  else if (value && emptyThingModule !== null) wbSelectMatchingThing();
+  wbBaseRender();
+}
+
+function wbRedrawFilteredThings() {
+  if (emptyThingModule !== null && emptyThingModule === selection.module && !selection.thing) {
+    wbSelectMatchingThing();
+    if (selection.thing) { wbBaseRender(); return; }
+  }
+  wbDrawThings();
+}
+
 function wbThingProps(goal, module, thing) {
   const priorities = new Map((priorityData?.items || []).map(item => [item.id, item]));
   const items = module ? children('thing', module.id) : [];
   return {
-    rows: items.map(item => {
+    rows: items.filter(thingVisibleByStatus).map(item => {
       const priority = priorities.get(item.id);
       const active = pending(item);
       const watched = wbWatched(item.id);
@@ -136,14 +175,16 @@ function wbThingProps(goal, module, thing) {
         priorityLabel: priority ? priorityLabels[priority.priority] : '优先级读取失败',
         priorityDisabled: !priority || !active,
         assessment: priority && active ? (priority.due ? '本周待评估' : '本周已评估') : '',
-        watched, hidden: (priorityDueOnly && !priority?.due) || (wbOnly && !watched),
+        watched, hidden: !wbMatchesThingFilters(priority, watched),
       };
     }),
     emptyType: items.length ? null : module ? 'thing' : goal ? 'module' : 'goal', canAddThing: !!module,
     priorityAvailable: !!priorityData, dueOnly: priorityDueOnly, watchedOnly: wbOnly,
+    showCompleted: showCompletedThings,
+    onShowCompleted: wbSetShowCompleted,
     watchError: !!wbError, watchDisabled: !!(wbBusy || wbPending || wbError || wbLoading),
-    onDueOnly(value) { priorityDueOnly = value; wbDrawThings(); },
-    onWatchedOnly(value) { wbOnly = value; wbDrawThings(); },
+    onDueOnly(value) { priorityDueOnly = value; wbRedrawFilteredThings(); },
+    onWatchedOnly(value) { wbOnly = value; wbRedrawFilteredThings(); },
     onSelect: select, onOpen: openForm, onPriority: openPriority, onAttention: setAttention,
     onShowTip: showTip, onHideTip: hideTip,
   };
@@ -269,7 +310,7 @@ function wbDrawEvents() {
     watchDisabled: !!(wbBusy || wbPending || wbError || wbLoading),
     actions: {
       openForm, sources: openSources, delete: openDeletion, plan: openPlanChange, attention: setAttention,
-      toggle, event: openEvent, daily: id => setDailyReview(id, true), follow: openFollowRule,
+      toggle, event: openEvent, daily: id => setDailyReview(id, true), followHistory: openFollowHistory, follow: openFollowRule,
       images: todoImages.open, decompose: todoMatterPlanning.open, showTip, hideTip,
     },
   }, wbEventSuggestions());
@@ -318,7 +359,7 @@ function wbReactPanels({ ready, rules, filtered, actions, watched, reviews, depe
     events: mapPage('events', actions, event => {
       const status = statusOf(event);
       return {
-        id: event.id, name: event.name, path: wbPath(event)?.text,
+        id: event.id, name: event.name, owner: event.owner, path: wbPath(event)?.text,
         status, statusLabel: states[status], end: event.planEnd,
         overdue: !!(event.planEnd && event.planEnd < wbSnapshot.today),
         parent: parents.has(event.id), followup: follows.has(event.id),
@@ -346,7 +387,7 @@ function wbDrawReact(goals, message, matters, lists) {
         else { wbPages[key] += direction; drawWorkbench(); }
       },
       includeEnded(value) { wbEnded = value; wbPages.attention = 0; drawWorkbench(); },
-      edit: openWorkbenchEditor, plan: openPlanChange, follow: setDailyReview,
+      edit: openWorkbenchEditor, plan: openPlanChange, follow: setDailyReview, followHistory: openFollowHistory,
       detail: openWorkbenchDetail, attention: setAttention, review: id => locateWorkbench(id, true),
       recoverAttention, recoverFollow: recoverDailyReview, retryFollow: sendDailyReview,
     },

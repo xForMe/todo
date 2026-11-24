@@ -129,6 +129,98 @@ def test_append_replay_and_atomic_delay(
     )
 
 
+def test_history_reads_all_days_for_the_visible_event_only(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TODO_OWNER_ID", "fixture-history-owner")
+    item = planned(client)
+    item_id = str(item["id"])
+    path = f"/api/items/{item_id}/follow-up-history"
+    daily = f"/api/items/{item_id}/daily-follow-ups"
+    assert client.get(path).json() == {
+        "event_name": item["name"],
+        "records": [],
+        "legacy_markers": [],
+    }
+
+    clock = datetime.fromisoformat("2026-11-17T09:00:00+08:00")
+    monkeypatch.setattr(service, "beijing_now", lambda: clock)
+    monkeypatch.setattr("todo_backend.modules.work.daily_review.beijing_now", lambda: clock)
+    for day, reviewed in (("2026-11-16", False), ("2026-11-17", True)):
+        clock = datetime.fromisoformat(day + "T09:00:00+08:00")
+        marker = client.post(
+            f"/api/items/{item_id}/daily-review",
+            json={
+                "operation_id": str(uuid4()),
+                "expected_version": item["version"],
+                "expected_revision": 0,
+                "day": day,
+                "reviewed": reviewed,
+            },
+        )
+        assert marker.status_code == 200, marker.text
+
+    records = []
+    for timestamp, content in (
+        ("2026-11-18T10:00:00+08:00", "首次跟进"),
+        ("2026-11-18T12:00:00+08:00", "再次跟进"),
+        ("2026-11-19T08:00:00+08:00", "跨日跟进"),
+    ):
+        clock = datetime.fromisoformat(timestamp)
+        saved = client.post(daily, json=command(client, item_id, content))
+        assert saved.status_code == 200, saved.text
+        records.append(saved.json())
+
+    other_id = str(planned(client)["id"])
+    other_daily = f"/api/items/{other_id}/daily-follow-ups"
+    assert client.post(other_daily, json=command(client, other_id, "别的事件")).status_code == 200
+
+    edited = client.put(
+        f"/api/items/{item_id}",
+        json={
+            **{key: value for key, value in item.items() if key not in ("id", "version")},
+            "operation_id": str(uuid4()),
+            "expected_version": item["version"],
+            "status": "completed",
+        },
+    )
+    assert edited.status_code == 200, edited.text
+
+    def unexpected_model(*_: str) -> Decision:
+        pytest.fail("Reading history must not invoke recognition")
+
+    monkeypatch.setattr(service, "recognize_follow_up", unexpected_model)
+    current = client.get(daily).json()
+    assert current["records"] == records[-1:]
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert response.json() == {
+        "event_name": item["name"],
+        "records": records[::-1],
+        "legacy_markers": [{"day": "2026-11-17", "reviewed_at": "2026-11-17T09:00:00+08:00"}],
+    }
+    assert client.get(daily).json() == current and current["item"]["status"] == "completed"
+    assert client.get(path, headers={"Origin": "https://example.com"}).status_code == 403
+    assert client.get(f"/api/items/{item['parent']}/follow-up-history").status_code == 404
+    with monkeypatch.context() as foreign_owner:
+        foreign_owner.setenv("TODO_OWNER_ID", "fixture-other-owner")
+        assert client.get(path).status_code == 404
+    deletion_path = f"/api/items/{item_id}/deletion"
+    preview = client.get(deletion_path)
+    assert preview.status_code == 200, preview.text
+    deleted = client.post(
+        deletion_path,
+        json={
+            "operation_id": str(uuid4()),
+            "snapshot": preview.json()["snapshot"],
+            "target_id": None,
+        },
+    )
+    assert deleted.status_code == 200, deleted.text
+    assert client.get(path).status_code == 404
+
+
 @pytest.mark.parametrize(
     "change",
     [

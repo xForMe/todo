@@ -22,6 +22,7 @@ const memoryPath = '/api/memory/modules/m1';
 const summaryPath = '/api/memory/working/t1/refresh';
 const movePreviewPath = '/api/events/e1/move?target_id=t2';
 const deletionPath = '/api/items/e1/deletion';
+const moduleDeletionPath = '/api/items/m1/deletion';
 const initialValues = {
   name: '核对样稿 <版本 & 资料>', description: '合成说明 <不落库>\n第二行',
   owner: '原负责人', planStart: '2026-11-18', planEnd: '2026-11-20', status: 'working',
@@ -143,6 +144,8 @@ async function intercept(context, page, holdBundle) {
           snapshot: '1'.repeat(64), documents: 0, reminders: 0, discarded_suggestions: 0 },
         [deletionPath]: { item: find('e1'), requires_target: false, children: 0, descendants: 0,
           documents: 0, suggestions: 0, reminders: 0, relations: [] },
+        [moduleDeletionPath]: { item: find('m1'), requires_target: true, children: 1, descendants: 2,
+          documents: 0, suggestions: 0, reminders: 0, relations: [] },
       };
       if (Object.hasOwn(previews, resource)) {
         actionRequests.push(`GET ${resource}`);
@@ -207,7 +210,9 @@ async function ownership(editor, hasAttachment = false) {
       inline: [form, ...nodes].flatMap(node =>
         node.getAttributeNames().filter(name => /^on/i.test(name)).map(name => `${label(node)}.${name}`)),
       entries: entries.map(node => ({ id: node.id, button: node instanceof HTMLButtonElement && node.type === 'button',
-        inActions: node.closest('.actions')?.parentElement === form, inFormRoot: fiberRoot(node) === form })),
+        placement: node.closest('.editorHeading')?.parentElement === form ? 'header'
+          : node.closest('.actions')?.parentElement === form ? 'footer' : null,
+        inFormRoot: fiberRoot(node) === form })),
       attachmentCount: form.querySelectorAll('.inlineImageEntry').length,
       attachmentInSlot: !!slot && attachment?.parentElement === slot,
       attachmentInSlotRoot: !!slot && !!attachment && [...slot.querySelectorAll('*')].every(node => fiberRoot(node) === slot),
@@ -219,8 +224,11 @@ async function ownership(editor, hasAttachment = false) {
   assert.equal(actual.formContainer, true, '#form is the React root container');
   assert.equal(actual.legacySlot, false, 'The old editor action slot must not exist');
   assert.equal(actual.slots, 1, 'Only React creates the attachment slot');
-  assert.deepEqual(actual.entries, actionIds.map(id => ({ id, button: true, inActions: true, inFormRoot: true })),
-    'All four unique entries stay in action order as non-submit buttons, inside the React form root');
+  const moduleHeader = await editor.getByRole('heading', { name: '编辑模块', exact: true }).count() > 0;
+  assert.deepEqual(actual.entries.sort((a, b) => a.id.localeCompare(b.id)), actionIds.slice().sort((a, b) => a.localeCompare(b)).map(id => ({
+    id, button: true, placement: moduleHeader && ['moduleMemoryEntry', 'deleteEntry'].includes(id) ? 'header' : 'footer',
+    inFormRoot: true,
+  })), 'The four unique entries remain non-submit buttons owned by the React form');
   assert.equal(actual.attachmentCount, Number(hasAttachment), 'Only a new thing or event shows the attachment entry');
   if (hasAttachment) {
     assert.equal(actual.attachmentInSlot, true, 'The attachment entry stays in #editorImageSlot');
@@ -297,8 +305,35 @@ async function exercise(page, fixture) {
   await cancel();
   await open(work.locator('#editModule'), '编辑模块', '所属目标：合成目标', false);
   await values({ name: '主模块', description: '' });
+  const header = editor.locator('.editorHeading');
+  const memoryButton = header.getByRole('button', { name: '模块记忆', exact: true });
+  const deleteModule = header.getByRole('button', { name: '删除模块', exact: true });
+  for (const [button, label] of [[memoryButton, '模块记忆'], [deleteModule, '删除模块']]) {
+    assert.equal((await button.textContent()).trim(), '', 'Header actions are icon-only');
+    assert.equal(await button.locator('svg[aria-hidden="true"] path[d]').count(), 1);
+    assert.equal(await button.getAttribute('data-tip'), label);
+  }
+  assert.deepEqual(await editor.locator('.actions button:visible').evaluateAll(buttons =>
+    buttons.map(button => button.getAttribute('aria-label'))), ['取消', '保存']);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    const [headingBox, memoryBox, deleteBox, headerBox] = await Promise.all([
+      header.locator('h2').boundingBox(), memoryButton.boundingBox(), deleteModule.boundingBox(), header.boundingBox(),
+    ]);
+    assert.ok(headingBox.x + headingBox.width <= memoryBox.x &&
+      memoryBox.x + memoryBox.width < deleteBox.x && Math.abs(deleteBox.x + deleteBox.width - headerBox.x - headerBox.width) < 1,
+    `Header actions sit on the right without overlap at ${width}px`);
+    assert.ok(Math.abs(deleteBox.y - memoryBox.y) < 1 &&
+      Math.abs(headingBox.y + headingBox.height / 2 - deleteBox.y - deleteBox.height / 2) < 1,
+    `Both icons align with the title at ${width}px`);
+    assert.ok(await editor.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1));
+    await page.screenshot({ path: path.join(output, `module-editor-${width}.png`) });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await field('name').fill('不可随模块记忆提交的编辑稿');
-  await field('moduleMemoryEntry').click();
+  await memoryButton.focus();
+  await editor.getByRole('tooltip').filter({ hasText: '模块记忆' }).waitFor();
+  await page.keyboard.press('Enter');
   const memory = page.locator('#memoryDrawer');
   await plain(memory, '合成目标 / 主模块');
   await hide(editor);
@@ -311,7 +346,17 @@ async function exercise(page, fixture) {
   await hide(memory);
   await open(work.locator('#editModule'), '编辑模块', '所属目标：合成目标', false);
   await values({ name: '主模块', description: '' });
-  await cancel();
+  await field('name').fill('不可随删除提交的编辑稿');
+  await deleteModule.click();
+  const moduleDeletion = page.locator('#deleteDrawer');
+  await plain(moduleDeletion, '确定删除“主模块”？');
+  await hide(editor);
+  assert.equal(await moduleDeletion.locator('#submitDelete').isDisabled(), true);
+  await moduleDeletion.locator('#deleteTarget').selectOption('m2');
+  assert.equal(await moduleDeletion.locator('#submitDelete').isEnabled(), true);
+  await moduleDeletion.locator('#closeDelete').click();
+  await hide(moduleDeletion);
+  assert.deepEqual(httpWrites, [], 'Opening and cancelling module deletion does not save or delete');
 
   const editThing = events.getByRole('button', { name: '编辑事情', exact: true });
   await open(editThing, '编辑事情', '所属模块：主模块', true);
@@ -372,7 +417,8 @@ async function exercise(page, fixture) {
   await hide(editor);
   await page.keyboard.press('Escape');
   await hide(deletion);
-  assert.deepEqual(actionRequests, [`GET ${memoryPath}`, `POST ${summaryPath}`, `GET ${movePreviewPath}`, `GET ${deletionPath}`],
+  assert.deepEqual(actionRequests, [`GET ${memoryPath}`, `GET ${moduleDeletionPath}`, `POST ${summaryPath}`,
+    `GET ${movePreviewPath}`, `GET ${deletionPath}`],
     'Each action goes to its own original controller and record exactly once');
   assert.deepEqual(httpWrites, [summaryWrite], 'No item save, memory confirmation, migration, or deletion follows preview/cancel');
   assert.deepEqual(receiptReads, [], 'Previewing and cancelling do not create any pending write');

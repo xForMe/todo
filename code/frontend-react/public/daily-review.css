@@ -17,3 +17,18 @@
 #dailyFollowDialog .dailyRecovery { display:flex; flex-wrap:wrap; gap:var(--space-2); }
 #dailyFollowDialog .dailyRecovery:has(>button:not([hidden])) { padding-bottom:var(--space-2); }
 @media(max-width:600px) { #dailyFollowDialog .dailyBody { padding:var(--space-3); } #dailyFollowDialog .dailyHead { padding:var(--space-2) var(--space-3); } }
+
+#followHistoryDialog { scroll-padding-block:64px var(--space-3); }
+#followHistoryDialog .drawerHead { position:sticky; top:0; z-index:1; background:var(--surface); }
+#followHistoryDialog .dailyBody { padding:var(--space-4); display:grid; gap:var(--space-3); }
+#followHistoryDialog p, #followHistoryDialog h3 { margin:0; }
+#followHistoryDialog h3 { font-size:var(--text-sm); }
+#followHistoryDialog .followHistoryDay { border-top:1px solid var(--line); padding-top:var(--space-3); }
+#followHistoryDialog .dailyEntry { border-left:2px solid var(--line); padding-left:var(--space-3); margin-top:var(--space-2); }
+#followHistoryDialog .dailyEntry p { color:var(--text); white-space:pre-wrap; }
+#followHistoryDialog .dailyEntry time, #followHistoryDialog .dailyEntry small { color:var(--muted); font-size:var(--text-xs); }
+#followHistoryDialog .dailyEntry small { display:block; }
+#followHistoryDialog [role="alert"] { margin-bottom:var(--space-2); }
+@media(max-width:768px) {
+  .dailyAction .followHistoryEntry { min-height:44px; min-width:44px; }
+}

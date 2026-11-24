@@ -69,7 +69,8 @@ async function confirmSuggestion() {
   try {
     const result=await api('/sources/suggestions/'+s.id,'POST',body);
     db.items=await api('/items');
-    if(result.saved){const savedThing=get(result.saved.parent),savedModule=get(savedThing?.parent);selection.thing=savedThing?.id;selection.module=savedModule?.id;selection.goal=savedModule?.parent;}
+    const savedEvent=get(result.saved?.id);
+    if(savedEvent?.type==='event'&&savedEvent.parent===result.saved.parent)selectReadbackMatter(savedEvent.parent);
     suggestionDrawer.close();await refreshSuggestions();render();if(typeof loadWorkbench==='function')await loadWorkbench();notify('已保存并读回');
   } catch(e) {drawSuggestion({error:e.message+'；输入已保留，核对后可再次确认同一建议，不会重复创建。'});}
   finally {

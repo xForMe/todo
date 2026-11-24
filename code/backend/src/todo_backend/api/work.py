@@ -4,7 +4,7 @@ import os
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
@@ -62,6 +62,19 @@ def daily_follow_view(item_id: str, request: Request, identity: Identity) -> dic
     try:
         with request.app.state.engine.connect() as conn, conn.begin():
             return daily_follow_up.view(conn, identity, item_id)
+    except WorkError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+
+
+@router.get("/items/{item_id}/follow-up-history")
+def follow_up_history(
+    item_id: str, request: Request, response: Response, identity: Identity
+) -> daily_follow_up.FollowHistory:
+    """Read saved follow-ups across dates without changing the event."""
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        with request.app.state.engine.connect() as conn:
+            return daily_follow_up.history(conn, identity, item_id)
     except WorkError as exc:
         raise HTTPException(exc.status, exc.message) from exc
 

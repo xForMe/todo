@@ -59,7 +59,7 @@ async function openEvent(id,mode='detail',showPredecessorSettings=false){
  }
  eventDialog.dataset.mode=mode;delete eventDialog.dataset.version;eventContext=id;
  const opening=++aiGeneration;
- wbDrawEventDrawer({session:opening,mode,loading:true,event:null,predecessors:null,split:{loading:false,message:'',proposals:[]}});
+ wbDrawEventDrawer({session:opening,mode,loading:true,event:null,sourceFallbackId:null,predecessors:null,split:{loading:false,message:'',proposals:[]}});
  paintEventChrome({title:mode==='split'?'拆分事件':mode==='followup'?'新建后续跟进':'事件详情',imageId:mode==='detail'?id:null,error:''});
  if(!eventDialog.open)eventDialog.showModal();
  const current=()=>id===eventContext&&eventDialog.open&&opening===aiGeneration;
@@ -71,7 +71,13 @@ async function openEvent(id,mode='detail',showPredecessorSettings=false){
   const event=get(id);
   eventDialog.dataset.version=String(event.version);
   showReactEventDrawer(event,view,mode,showPredecessorSettings);
- }catch(error){if(current())paintEventChrome({error:error.message})}
+ }catch(error){
+  if(!current())return;
+  // Source management does not need a structural snapshot, but never fall back on an authorization or not-found response.
+  const unavailable=error.status>=500||(error.status==null&&error.acknowledged!==false);
+  if(mode==='detail'&&unavailable&&get(id)?.type==='event')wbDrawEventDrawer({sourceFallbackId:id});
+  paintEventChrome({error:error.message});
+ }
 }
 function showReactEventDrawer(event,view,mode,showPredecessorSettings){
  const parent=view.branches.find(branch=>branch.child_id===event.id);

@@ -31,12 +31,13 @@ const ids = ['deleteTitle', 'deleteName', 'deleteImpact', 'deleteTargetGroup', '
 const rows = [
   ['g1', 'goal', null, '原目标'], ['g2', 'goal', null, '接收目标'],
   ['m1', 'module', 'g1', '原模块'], ['m2', 'module', 'g2', '商务模块'],
-  ['source', 'thing', 'm1', names.source], ['nearby', 'thing', 'm1', names.nearby], ['target', 'thing', 'm2', names.target],
+  ['source', 'thing', 'm1', names.source], ['nearby', 'thing', 'm1', names.nearby],
+  ['target', 'thing', 'm2', names.target, 'completed'],
   ['parent', 'event', 'source', names.parent], ['child', 'event', 'source', names.child],
   ['retry', 'event', 'target', names.retry], ['lost', 'event', 'target', names.lost],
 ];
-const makeRow = ([id, type, parent, name]) => ({
-  id, type, parent, name, status: 'notStarted', version: 1, description: '', owner: '', planStart: '', planEnd: '',
+const makeRow = ([id, type, parent, name, status = 'notStarted']) => ({
+  id, type, parent, name, status, version: 1, description: '', owner: '', planStart: '', planEnd: '',
 });
 
 async function intercept(context, page) {
@@ -269,6 +270,10 @@ async function exercise(page, fixture, screenshots) {
   await waitReady(names.parent);
   await workspace.click();
   await events.getByRole('heading', { name: names.source, exact: true }).waitFor();
+  const showCompleted = page.getByRole('checkbox', { name: '显示已完成', exact: true });
+  const watchedOnly = page.getByRole('checkbox', { name: '仅关注', exact: true });
+  assert.equal(await showCompleted.isChecked(), false);
+  await watchedOnly.check();
   const openThing = () => events.getByRole('button', { name: '删除事情', exact: true }).click();
   await openThing();
   await drawer.getByRole('heading', { name: '删除事情', exact: true }).waitFor();
@@ -343,6 +348,9 @@ async function exercise(page, fixture, screenshots) {
   assert.notEqual(fixture.attempts[1].body.operation_id, fixture.attempts[0].body.operation_id);
   assert.ok(fixture.itemReads.slice(readSince).some(items => ['parent', 'child', 'added'].every(id => items[id] === 'target')));
   await events.getByRole('heading', { name: names.target, exact: true }).waitFor();
+  assert.equal(await showCompleted.isChecked(), true);
+  assert.equal(await watchedOnly.isChecked(), false, 'An incompatible filter cannot hide the verified receiver');
+  await page.locator('#things .thing.active').getByText(names.target, { exact: true }).waitFor();
   assert.equal(await page.locator('#goalSelect').inputValue(), 'g2');
   assert.equal(await page.locator('#moduleChoices input:checked').inputValue(), 'm2');
   await event(names.child).waitFor();

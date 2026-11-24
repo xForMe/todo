@@ -69,8 +69,23 @@ class FollowOutput(BaseModel):
     image_ids: list[str] = Field(default_factory=list)
 
 
-def scope(conn: Connection, account: str, item_id: str) -> tuple[ItemOutput, str]:
-    """Validate the full visible parent chain and capture model context."""
+class LegacyFollowMarker(BaseModel):
+    """Old review marker without a saved follow-up body."""
+
+    day: str
+    reviewed_at: str
+
+
+class FollowHistory(BaseModel):
+    """Read-only history for one event, including marker-only days."""
+
+    event_name: str
+    records: list[FollowOutput]
+    legacy_markers: list[LegacyFollowMarker]
+
+
+def visible_chain(conn: Connection, account: str, item_id: str) -> list[ItemOutput]:
+    """Validate that the event and its current parent chain are visible to the account."""
     current = read_item(conn, account, item_id)
     if current is None or current.type != "event":
         raise WorkError(404, "行动不存在或不可操作")
@@ -80,6 +95,13 @@ def scope(conn: Connection, account: str, item_id: str) -> tuple[ItemOutput, str
         if parent is None or parent.type != kind:
             raise WorkError(404, "行动归属已不可用")
         chain.append(parent)
+    return chain
+
+
+def scope(conn: Connection, account: str, item_id: str) -> tuple[ItemOutput, str]:
+    """Validate the full visible parent chain and capture model context."""
+    chain = visible_chain(conn, account, item_id)
+    current = chain[0]
     # Only the current event can be changed. Names of sibling nodes help avoid misattribution.
     nodes = conn.execute(
         select(items.c.id, items.c.name, items.c.version)
@@ -155,6 +177,36 @@ def view(conn: Connection, account: str, item_id: str) -> dict[str, object]:
         "revision": revision(conn, account, item_id, day),
         "legacy_at": legacy if not records else None,
     }
+
+
+def history(conn: Connection, account: str, item_id: str) -> FollowHistory:
+    """Read saved follow-ups and older marker-only days across all dates."""
+    event = visible_chain(conn, account, item_id)[0]
+    records = [
+        FollowOutput.model_validate_json(raw)
+        for raw in conn.execute(
+            select(followups.c.result)
+            .where(followups.c.account == account, followups.c.item_id == item_id)
+            .order_by(followups.c.day.desc(), followups.c.created_at.desc(), followups.c.id.desc())
+        ).scalars()
+    ]
+    recorded_days = {record.day for record in records}
+    markers = conn.execute(
+        select(reviews.c.day, reviews.c.reviewed_at)
+        .where(
+            reviews.c.account == account, reviews.c.item_id == item_id, reviews.c.reviewed_at != ""
+        )
+        .order_by(reviews.c.day.desc())
+    )
+    return FollowHistory(
+        event_name=event.name,
+        records=records,
+        legacy_markers=[
+            LegacyFollowMarker(day=day, reviewed_at=at)
+            for day, at in markers
+            if day not in recorded_days
+        ],
+    )
 
 
 def guard(current: ItemOutput, rev: int, data: FollowInput) -> None:

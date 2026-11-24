@@ -75,8 +75,8 @@ async function locateWorkbench(id,review=false,isCurrent=()=>true){
  if(!loaded){notify('读取失败，未切换位置');return}
  const item=wbGet(id),path=wbPath(item);
  if(item?.type!=='goal'&&!path){notify('对象已删除或归属变化，请刷新后核对');return}
- if(path)selection={goal:path.goal.id,module:path.mod.id,thing:path.m.id};
- else selection.goal=item.id;
+ if(path&&!selectReadbackMatter(path.m.id)){notify('对象已删除或归属变化，请刷新后核对');return}
+ if(!path)selection.goal=item.id;
  priorityDueOnly=false;
  wbOnly=false;
  setWorkbenchView('work');

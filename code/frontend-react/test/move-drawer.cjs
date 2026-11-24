@@ -236,7 +236,7 @@ async function exercise(page, fixture) {
   };
   const waitReady = async () => {
     await page.locator('#moveDrawer[data-react-owned]').waitFor({ state: 'attached' });
-    await page.locator('#globalWorkbench').getByRole('button', { name: rootName, exact: true }).waitFor();
+    await page.locator('#globalWorkbench').getByRole('button', { name: `${rootName}（合成负责人）`, exact: true }).waitFor();
   };
   const assertLocation = async (goalId, moduleId, thingName, readSince) => {
     await closed();

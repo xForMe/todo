@@ -8,7 +8,7 @@ import { WorkEvents } from './work-events.jsx';
 import { WorkEditor } from './work-editor.jsx';
 import { EventDrawerContent, EventDrawerFeedback, EventDrawerHeader } from './event-drawer.jsx';
 import { PlanDrawer } from './plan-drawer.jsx';
-import { DailyDrawer } from './daily-drawer.jsx';
+import { DailyDrawer, FollowHistory } from './daily-drawer.jsx';
 import { PriorityDrawer } from './priority-drawer.jsx';
 import { MoveDrawer } from './move-drawer.jsx';
 import { DeleteDrawer } from './delete-drawer.jsx';
@@ -297,6 +297,12 @@ export function mountDailyDrawer(host) {
   const root = createRoot(host);
   host.dataset.reactOwned = '';
   return props => flushSync(() => root.render(<DailyDrawer {...props} />));
+}
+
+export function mountFollowHistory(host) {
+  const root = createRoot(host);
+  host.dataset.reactOwned = '';
+  return props => flushSync(() => root.render(props && <FollowHistory {...props} />));
 }
 
 export function mountPlanDrawer(host) {

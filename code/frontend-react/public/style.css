@@ -874,7 +874,21 @@ dialog .actions {
 #deleteDestination {
   color:var(--muted)
 }
-#deleteEntry {
+.editorHeading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--space-4)
+}
+.editorHeading h2 {
+  min-width:0
+}
+.editorHeaderActions {
+  display:flex;
+  flex:none;
+  gap:var(--space-2)
+}
+.actions > #deleteEntry {
   margin-right:auto
 }
 #eventDrawer {
@@ -1170,7 +1184,14 @@ dialog .actions {
 #workPage #things .cardTitle { align-items:start; gap:var(--space-2); }
 #workPage #things .cardTitle strong { font-size:var(--text-sm); line-height:1.5; }
 #workPage #things .cardMeta { margin-top:var(--space-2); grid-template-columns:76px minmax(0,1fr); column-gap:var(--space-2); row-gap:var(--space-1); line-height:1.5; }
-#workPage #things .thing p { margin:var(--space-1) 0 var(--space-2); line-height:1.5; }
+#workPage #things .thing p {
+  margin:var(--space-1) 0 var(--space-2);
+  line-height:1.5;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
 
 /* SRC-UI-010: compact current-matter summary, preserving event table controls. */
 #workPage #events > .panelHead { padding:var(--space-2) var(--space-3); gap:var(--space-2); }

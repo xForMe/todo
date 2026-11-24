@@ -43,6 +43,11 @@ export function EventDrawerFeedback({ model, actions }) {
   </>;
 }
 
+function EventSourcesEntry({ id, actions }) {
+  return <button type="button" data-event-shortcut="sources" aria-haspopup="dialog"
+    onClick={() => actions.sources(id)}>关联云文档</button>;
+}
+
 function EventDetail({ event, parentName, session, predecessors, actions }) {
   const { id, status, statusLabel, owner, start, end, active } = event;
   return <>
@@ -54,6 +59,9 @@ function EventDetail({ event, parentName, session, predecessors, actions }) {
     </div>
     {parentName != null && <p>父事件：{parentName}</p>}
     <div className="eventDetailShortcuts" role="group" aria-label="事件操作">
+      <button type="button" data-event-shortcut="follow-history" aria-haspopup="dialog"
+        onClick={() => actions.followHistory(id)}>查看跟进历史</button>
+      <EventSourcesEntry id={id} actions={actions} />
       {active && <button type="button" data-event-shortcut="follow" title="当日跟进" aria-label="当日跟进"
         onClick={() => actions.daily(id)}><WorkbenchIcon name="dailyDone" />当日跟进</button>}
       <button type="button" data-event-shortcut="plan" title="延期变更" onClick={() => actions.plan(id)}>延期变更</button>
@@ -155,10 +163,14 @@ function SplitSuggestions({ session, generation, split, actions }) {
 }
 
 export function EventDrawerContent({ model, actions }) {
-  const { session, mode, event, matterName, parentName, generation, split, predecessors } = model;
-  if (model.loading || !event) return '正在加载…';
-
+  const { session, mode, event, matterName, parentName, generation, split, predecessors, sourceFallbackId } = model;
   const detail = mode === 'detail';
+  if (model.loading || !event) {
+    return detail && sourceFallbackId ? <div className="eventDetailShortcuts">
+      <EventSourcesEntry id={sourceFallbackId} actions={actions} />
+    </div> : '正在加载…';
+  }
+
   const canSplit = event.status !== 'completed' && event.status !== 'cancelled';
   return <>
     <h3>{event.name}</h3>

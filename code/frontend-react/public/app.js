@@ -2,7 +2,10 @@ const names={goal:'目标',module:'模块',thing:'事情',event:'事件'},parent
 const states={notStarted:'未开始',working:'进行中',completed:'已完成',cancelled:'已取消'};
 const statusOf=x=>x.status||(x.done?'completed':'notStarted');
 const pending=x=>['notStarted','working'].includes(statusOf(x));
+let showCompletedThings=false;
+const thingVisibleByStatus=x=>showCompletedThings||statusOf(x)!=='completed';
 let db={items:[]},selection={},editing=null,busy=false,pendingWrite=null;
+let emptyThingModule=null;
 const $=s=>document.querySelector(s),get=id=>db.items.find(x=>x.id===id), children=(type,parent)=>db.items.filter(x=>x.type===type&&(!parent||x.parent===parent));
 const noticeHost = $('#notice');
 let noticeMessage = '', noticeTimer, noticeReact = null;
@@ -20,7 +23,27 @@ function notify(message){
  noticeTimer=noticeMessage?setTimeout(()=>{noticeMessage='';paintNotice()},4500):undefined;
  paintNotice();
 }
-function normalize(){for(const type of ['goal','module','thing']){let p=parentType[type];let list=db.items.filter(x=>x.type===type&&(!p||x.parent===selection[p]));if(!list.some(x=>x.id===selection[type]))selection[type]=list[0]?.id||null}}
+function normalize(){
+ for(const type of ['goal','module','thing']){
+  if(type==='thing'){
+   // Keep a filter-induced empty detail across refreshes in the same module.
+   if(selection.module!==emptyThingModule||selection.thing)emptyThingModule=null;
+   if(emptyThingModule!==null)continue;
+  }
+  const p=parentType[type],list=db.items.filter(x=>x.type===type&&(!p||x.parent===selection[p])&&(type!=='thing'||thingVisibleByStatus(x)));
+  if(!list.some(x=>x.id===selection[type]))selection[type]=list[0]?.id||null;
+ }
+}
+function selectReadbackMatter(id){
+ const thing=get(id),module=get(thing?.parent),goal=get(module?.parent);
+ if(thing?.type!=='thing'||module?.type!=='module'||goal?.type!=='goal')return false;
+ if(statusOf(thing)==='completed'){
+  showCompletedThings=true;
+  wbUnhideCompletedMatter(thing.id);
+ }
+ selection={goal:goal.id,module:module.id,thing:thing.id};
+ return true;
+}
 function select(type,id){selection[type]=id;render()}
 function render(){
  normalize();
@@ -31,14 +54,15 @@ function render(){
 }
 const editorActionDefinitions = [
  {id:'workingMemoryEntry',type:'thing',label:'当前工作摘要',open:id=>todoWorkingMemory.open(id)},
- {id:'moduleMemoryEntry',type:'module',label:'模块记忆',open:id=>todoModuleMemory.open(id)},
+ {id:'moduleMemoryEntry',type:'module',label:'模块记忆',icon:'memory',moduleHeader:true,open:id=>todoModuleMemory.open(id)},
  {id:'moveEntry',type:'event',label:'迁移事件',icon:'move',open:id=>openEventMove(id)},
- {id:'deleteEntry',label:'删除',icon:'trash',className:'quiet danger',open:id=>openDeletion(id)},
+ {id:'deleteEntry',label:'删除',icon:'trash',className:'quiet danger',moduleHeader:true,open:id=>openDeletion(id)},
 ];
 function editorActionModels(context){
  const item=context?.id&&get(context.id);
- return editorActionDefinitions.map(({id,type,label,icon,className,open})=>({id,icon,className,
+ return editorActionDefinitions.map(({id,type,label,icon,className,moduleHeader,open})=>({id,icon,className,
   label:id==='deleteEntry'&&item&&item.type===context.type?'删除'+names[context.type]:label,
+  inHeader:moduleHeader&&item?.type==='module'&&context.type==='module',
   hidden:!item||item.type!==context.type||Boolean(type&&context.type!==type),
   run:()=>{
    if(!$('#editor').open||editing!==context||!context?.id)return;

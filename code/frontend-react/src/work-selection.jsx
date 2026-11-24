@@ -107,8 +107,9 @@ function ThingRow({ row, watchDisabled, onSelect, onPriority, onAttention }) {
   </>;
 }
 
-export function WorkThings({ rows, emptyType, canAddThing, priorityAvailable, dueOnly, watchedOnly, watchError,
-  watchDisabled, onDueOnly, onWatchedOnly, onSelect, onOpen, onPriority, onAttention, onShowTip, onHideTip }) {
+export function WorkThings({ rows, emptyType, canAddThing, priorityAvailable, dueOnly, watchedOnly, showCompleted,
+  watchError, watchDisabled, onDueOnly, onWatchedOnly, onShowCompleted,
+  onSelect, onOpen, onPriority, onAttention, onShowTip, onHideTip }) {
   const tips = { onShowTip, onHideTip };
   const emptyName = emptyNames[emptyType];
   return <>
@@ -125,6 +126,8 @@ export function WorkThings({ rows, emptyType, canAddThing, priorityAvailable, du
         onChange={event => onDueOnly(event.currentTarget.checked)} /> 仅本周待评估</label>
       <label id="wbOnlyLabel"><input type="checkbox" checked={watchedOnly}
         onChange={event => onWatchedOnly(event.currentTarget.checked)} /> {`仅关注${watchError ? '（关注读取失败）' : ''}`}</label>
+      <label><input type="checkbox" checked={showCompleted}
+        onChange={event => onShowCompleted(event.currentTarget.checked)} /> 显示已完成</label>
     </div>
     <div id="things">
       {emptyName ? <div className="empty">
@@ -133,6 +136,9 @@ export function WorkThings({ rows, emptyType, canAddThing, priorityAvailable, du
           onAction={() => onOpen(emptyType)} />
       </div> : rows.map(row => <ThingRow key={row.id} row={row} watchDisabled={watchDisabled}
         onSelect={onSelect} onPriority={onPriority} onAttention={onAttention} />)}
+      {!emptyName && rows.every(row => row.hidden) && <div className="empty" role="status">
+        {rows.length ? '没有符合筛选条件的事情' : '已完成的事情已隐藏'}
+      </div>}
     </div>
   </>;
 }

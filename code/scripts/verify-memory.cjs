@@ -170,6 +170,7 @@ async function assertDrawer(drawer, original) {
     const recoveryEntry = page.locator('#memoryRecoveryEntry');
     const readIntent = () => page.evaluate(() => sessionStorage.getItem('todo.memoryWrite'));
     const waitForState = text => page.waitForFunction(text => document.querySelector('#memoryState').textContent === text, text);
+    const waitForIndex = text => page.waitForFunction(text => document.querySelector('#memoryIndexState').textContent === text, text);
     const waitForError = text => page.waitForFunction(text => document.querySelector('#memoryError').textContent.includes(text), text);
     const openMemory = async () => {
       await page.evaluate(() => openForm('module', 'm'));
@@ -193,9 +194,21 @@ async function assertDrawer(drawer, original) {
       await entry.click();
     };
     await openMemory();
-    await waitForState('未配置 · 未生成索引 · 向量服务未配置或未授权，精确匹配可用');
+    await waitForState('未配置');
+    await waitForIndex('未生成索引');
     await assertDrawer(drawer, originalDrawer);
     assert.equal(await drawer.locator('#memoryPath').textContent(), card.path);
+    assert.match(await drawer.locator('#memoryIndexHint').textContent(), /仍可精确匹配/);
+    const iconLabels = ['刷新', '关闭模块记忆', '生成向量索引', '停用模块记忆', '确认保存'];
+    for (const label of iconLabels) {
+      const button = drawer.getByRole('button', { name: label, exact: true });
+      assert.equal(await button.textContent(), '', `${label} is icon-only`);
+      assert.equal(await button.locator('svg[aria-hidden="true"] path[d]').count(), 1);
+    }
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'memoryTitle');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'memoryRefresh');
+    await drawer.getByRole('tooltip').filter({ hasText: '刷新' }).waitFor();
     assert.equal(await index.isDisabled(), true);
     await description.fill('负责客户项目实施、联调和验收。');
     await aliases.fill('华东一期');
@@ -210,7 +223,22 @@ async function assertDrawer(drawer, original) {
       const bounds = await drawer.boundingBox();
       assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
       assert.ok(await drawer.evaluate(node => node.scrollWidth <= node.clientWidth));
-      await page.screenshot({ path: path.join(output, `memory-${width}.png`), fullPage: true });
+      const [dutiesBox, aliasesBox, footerBox] = await Promise.all([
+        description.boundingBox(), aliases.boundingBox(), drawer.locator('.memoryFooter').boundingBox(),
+      ]);
+      assert.ok(dutiesBox.y + dutiesBox.height < aliasesBox.y &&
+        dutiesBox.x === aliasesBox.x && dutiesBox.width === aliasesBox.width,
+        `Duties and aliases occupy separate equal-width rows at ${width}px`);
+      if (width <= 600) {
+        for (const button of await drawer.getByRole('button').all()) {
+          const buttonBox = await button.boundingBox();
+          assert.ok(buttonBox.width >= 44 && buttonBox.height >= 44);
+        }
+      }
+      const contentHeight = footerBox.y + footerBox.height - bounds.y;
+      const heightBudget = width <= 600 ? 515 : 520; // Stacked fields keep the action row within the compact form.
+      assert.ok(contentHeight <= heightBudget, `Actions fit within ${heightBudget}px at ${width}px (actual ${contentHeight}px)`);
+      await page.screenshot({ path: path.join(output, `memory-${width}.png`) });
     }
 
     writeMode = 'conflict';
@@ -250,7 +278,9 @@ async function assertDrawer(drawer, original) {
     failRead = false;
     embeddingConfigured = true;
     await recover.click();
-    await waitForState('已确认 · 未生成索引');
+    await recover.waitFor({ state: 'hidden' });
+    await waitForState('已确认');
+    await waitForIndex('未生成索引');
     assert.equal(await recover.isHidden(), true);
     assert.equal(await recoveryEntry.evaluate(node => node.hidden), true);
     assert.equal(await readIntent(), null);
@@ -264,7 +294,8 @@ async function assertDrawer(drawer, original) {
     assert.equal(indexes.length, 0, 'opening, saving and recovering do not generate an index');
     assert.equal(await index.isEnabled(), true);
     await index.click();
-    await waitForState('已确认 · 索引已生成');
+    await waitForState('已确认');
+    await waitForIndex('索引已生成');
     assert.equal(indexes.length, 1);
     assert.match(indexes[0].operation_id, uuid);
     assert.deepEqual(indexes[0], { operation_id: indexes[0].operation_id, expected_version: 2 });

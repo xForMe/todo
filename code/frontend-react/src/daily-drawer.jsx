@@ -1,17 +1,61 @@
 import React from 'react';
 
+function FollowRecord({ record, onImages }) {
+  return <article className="dailyEntry">
+    <time dateTime={record.created_at}>{record.created_at.slice(11, 16)}</time>
+    <p>{record.content}</p>
+    {record.new_end !== record.old_end && <small>截止时间 {record.old_end} → {record.new_end} · 已加入延期记录</small>}
+    {record.note && <small>{record.note}</small>}
+    {!!record.image_ids?.length && (onImages ? <button type="button" data-follow-images={record.id}
+      onClick={() => onImages(record.id)}>图片 {record.image_ids.length} 张</button>
+      : <small>附图 {record.image_ids.length} 张</small>)}
+  </article>;
+}
+
 function FollowRecords({ view, onImages }) {
   return <>
     <h3 id="dailyRecordsTitle">{view ? `当日记录 ${view.records.length} · ${view.day}` : '当日记录'}</h3>
     <div id="dailyRecords">{view && (view.records.length ? view.records.map(record =>
-      <article className="dailyEntry" key={record.id}>
-        <time>{record.created_at.slice(11, 16)}</time>
-        <p>{record.content}</p>
-        {record.new_end !== record.old_end && <small>截止时间 {record.old_end} → {record.new_end} · 已加入延期记录</small>}
-        {record.note && <small>{record.note}</small>}
-        {!!record.image_ids?.length && <button type="button" data-follow-images={record.id}
-          onClick={() => onImages(record.id)}>图片 {record.image_ids.length} 张</button>}
-      </article>) : <p className="muted">{view.legacy_at ? '旧梳理标记，无跟进正文' : '今天还没有跟进记录'}</p>)}</div>
+      <FollowRecord key={record.id} record={record} onImages={onImages} />
+    ) : <p className="muted">{view.legacy_at ? '旧梳理标记，无跟进正文' : '今天还没有跟进记录'}</p>)}</div>
+  </>;
+}
+
+export function FollowHistoryButton({ id, name, onOpen }) {
+  return <button type="button" className="followHistoryEntry iconButton" title="查看跟进历史" aria-haspopup="dialog"
+    aria-label={`查看跟进历史：${name}`} onClick={() => onOpen(id)}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1" /></svg>
+  </button>;
+}
+
+export function FollowHistory({ name, view, error, actions }) {
+  const groups = new Map();
+  for (const record of view?.records ?? []) {
+    if (!groups.has(record.day)) groups.set(record.day, []);
+    groups.get(record.day).push(record);
+  }
+  const markers = new Map((view?.legacy_markers ?? []).map(mark => [mark.day, mark]));
+  const days = [...groups.keys(), ...markers.keys()].sort().reverse();
+  return <>
+    <div className="drawerHead"><h2 id="followHistoryTitle">跟进历史</h2>
+      <button type="button" id="followHistoryClose" className="iconButton" title="关闭跟进历史"
+        aria-label="关闭跟进历史" onClick={actions.close}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+    <div className="dailyBody">
+      <strong>{view?.event_name ?? name}</strong>
+      <p className="muted">记录时间为北京时间，最新记录在前。</p>
+      {error ? <div><p role="alert" className="error">读取失败：{error}</p>
+        <button type="button" onClick={actions.reload}>重新读取</button></div>
+        : !view ? <p role="status">正在读取跟进历史…</p>
+        : !days.length ? <p role="status">暂无跟进记录</p>
+        : days.map(day => <section key={day} className="followHistoryDay">
+          <h3><time dateTime={day}>{day}</time></h3>
+          {markers.has(day) ? <p className="muted">{markers.get(day).reviewed_at.slice(11, 16)} · 旧梳理标记，无跟进正文</p>
+            : groups.get(day).map(record => <FollowRecord key={record.id} record={record} />)}
+        </section>)}
+    </div>
   </>;
 }
 

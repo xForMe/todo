@@ -27,9 +27,11 @@ const operationsPath = '/api/operations/';
 const matterDescription = '合成说明 <测试> & “核对”';
 const extraMatters = Array.from({ length: 20 }, (_, index) =>
   item(`side${index}`, 'thing', 'm1', `侧栏事项 ${index + 1}`));
+const actionOwner = '张三 <项目组> & 李四';
+const ownedActionTitle = `行动 0（${actionOwner}）`;
 const panelItems = [
-  ...baseItems.map(record => record.id === 'e0' ? { ...record, status: 'working', planEnd: '2026-11-18' }
-    : record.id === 'e1' ? { ...record, status: 'working', planEnd: today }
+  ...baseItems.map(record => record.id === 'e0' ? { ...record, owner: actionOwner, status: 'working', planEnd: '2026-11-18' }
+    : record.id === 'e1' ? { ...record, owner: '  ', status: 'working', planEnd: today }
       : record.id === 't1' ? { ...record, description: matterDescription, owner: '测试账号' } : record),
   ...extraMatters,
   item('cross', 'thing', 'm2', '另一目标事项'),
@@ -360,7 +362,8 @@ async function exercisePanels({ page, failures, requests, writes, setItems, setA
   assert.equal(await prev.isDisabled(), true);
   assert.match(await pager.innerText(), /共 22 条 · 第 1–10 条 · 第 1\/3 页/);
   const first = await actionTitles();
-  assert.equal(first[0], '行动 0');
+  assert.equal(first[0], ownedActionTitle);
+  assert.ok(first.includes('行动 2'), 'An empty event owner does not inherit the matter owner');
   await next.focus();
   await page.keyboard.press('Enter');
   assert.equal(await focusIs(next), true);
@@ -397,7 +400,7 @@ async function exercisePanels({ page, failures, requests, writes, setItems, setA
   await page.keyboard.press('Enter');
   assert.equal(await category('working').getAttribute('aria-pressed'), 'true');
   assert.equal(await focusIs(category('working')), true);
-  assert.deepEqual(await actionTitles(), ['行动 0', '另一目标行动']);
+  assert.deepEqual(await actionTitles(), [ownedActionTitle, '另一目标行动']);
   assert.match(await pager.innerText(), /第 1\/1 页/);
   await daily('done').click();
   assert.equal(await daily('done').getAttribute('aria-pressed'), 'true');
@@ -430,14 +433,14 @@ async function exercisePanels({ page, failures, requests, writes, setItems, setA
   assert.equal(await scope.inputValue(), 'g2');
   await scope.selectOption('g1');
   await daily('pending').click();
-  for (const [key, names] of [['today', []], ['overdue', ['行动 0']], ['follow', ['行动 0']]]) {
+  for (const [key, names] of [['today', []], ['overdue', [ownedActionTitle]], ['follow', [ownedActionTitle]]]) {
     await category(key).click();
     assert.deepEqual(await actionTitles(), names);
   }
   await category('undated').click();
   assert.match(await pager.innerText(), /共 20 条/);
   await category('overdue').click();
-  const target = row('行动 0');
+  const target = row(ownedActionTitle);
   assert.match(await target.innerText(), /2026-11-18 截止.*后续跟进/s);
   assert.equal(await target.locator('.wbOverdue').count(), 1);
   assert.equal(await target.locator('.wbLocate').count(), 0);
@@ -456,9 +459,10 @@ async function exercisePanels({ page, failures, requests, writes, setItems, setA
   });
   await close(event);
   const editor = page.locator('#editor');
-  await target.getByRole('button', { name: '行动 0', exact: true }).press('Enter');
+  await target.getByRole('button', { name: ownedActionTitle, exact: true }).press('Enter');
   await editor.waitFor();
   assert.equal(await editor.locator('#name').inputValue(), '行动 0');
+  assert.equal(await editor.locator('#owner').inputValue(), actionOwner);
   await close(editor, '取消');
   assert.equal(await category('overdue').getAttribute('aria-pressed'), 'true');
 

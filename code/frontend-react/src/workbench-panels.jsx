@@ -1,5 +1,6 @@
 import React from 'react';
 import { WorkbenchIcon as Icon } from './workbench-icons.jsx';
+import { FollowHistoryButton } from './daily-drawer.jsx';
 
 const empty = {
   events: ['list', '暂无符合条件的行动'],
@@ -29,11 +30,12 @@ function Page({ kind, page, onPage, renderRow }) {
   </>;
 }
 
-function ActionRow({ row, followDisabled, onEdit, onPlan, onFollow }) {
-  const { id, name, path, status, statusLabel, end, overdue, parent, followup, predecessors, history } = row;
+function ActionRow({ row, followDisabled, onEdit, onPlan, onFollow, onFollowHistory }) {
+  const { id, name, owner, path, status, statusLabel, end, overdue, parent, followup, predecessors, history } = row;
+  const assignee = owner?.trim();
   return <article className="wbRow wbActionRow">
     <div className="planTitleWrap">
-      <button type="button" className="wbTitle" onClick={() => onEdit(id)}>{name}</button>
+      <button type="button" className="wbTitle" onClick={() => onEdit(id)}>{assignee ? `${name}（${assignee}）` : name}</button>
       {history > 0 && <button type="button" className="planMark" data-plan={id}
         title={`${history} 条时间变更记录`} aria-label={`查看 ${history} 条时间变更记录`}
         onClick={() => onPlan(id, true)}><Icon name="history" /><span>{history}</span></button>}
@@ -48,10 +50,13 @@ function ActionRow({ row, followDisabled, onEdit, onPlan, onFollow }) {
       {parent && <span>父事件</span>}{followup && <span>后续跟进</span>}
     </div>
     <p className="wbPath" title={path}>{path}</p>
-    <div className="dailyAction"><button type="button" className="dailyIcon dailyMark" title="当日跟进"
-      aria-label={`当日跟进：${name}`} disabled={followDisabled} onClick={() => onFollow(id)}>
-      <Icon name="dailyDone" />
-    </button></div>
+    <div className="dailyAction">
+      <FollowHistoryButton id={id} name={name} onOpen={onFollowHistory} />
+      <button type="button" className="dailyIcon dailyMark" title="当日跟进"
+        aria-label={`当日跟进：${name}`} disabled={followDisabled} onClick={() => onFollow(id)}>
+        <Icon name="dailyDone" />
+      </button>
+    </div>
   </article>;
 }
 
@@ -96,7 +101,7 @@ export function WorkbenchPanels({ view, actions }) {
       <Filters categories={view.categories} daily={view.daily} onCategory={actions.category} onDaily={actions.daily} />
       <Page kind="events" page={view.events} onPage={actions.page} renderRow={row =>
         <ActionRow key={row.id} row={row} followDisabled={view.followDisabled}
-          onEdit={actions.edit} onPlan={actions.plan} onFollow={actions.follow} />} />
+          onEdit={actions.edit} onPlan={actions.plan} onFollow={actions.follow} onFollowHistory={actions.followHistory} />} />
     </section>
     <div className="wbStack">
       <section className="wbPanel">

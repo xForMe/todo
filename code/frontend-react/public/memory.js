@@ -5,7 +5,8 @@ const todoModuleMemory = (() => {
   drawer.setAttribute('aria-labelledby', 'memoryTitle');
   document.body.append(drawer);
   let card = null, target = '', sequence = 0, processing = false, loading = false, configured = false;
-  let memoryReact = null, path = '', status = '', message = '';
+  const indexLabels = {not_indexed:'未生成索引',running:'索引处理中（超时后先核对）',ready:'索引已生成',failed:'索引失败，未重试',unknown:'索引结果未知',stale:'旧索引已失效'};
+  let memoryReact = null, path = '', status = '', indexStatus = '', message = '';
   let draft = {description:'', aliases:''};
   function enableReact(mount) { memoryReact = mount(drawer); controls(); }
   let intent;
@@ -23,8 +24,10 @@ const todoModuleMemory = (() => {
     const editable = !busy && !!card && !intent;
     const canDisable = editable && !!card.version && card.enabled;
     const canIndex = editable && card.usable && configured;
-    memoryReact?.({model:{path,status,error:message,draft,processing:busy,pending:!!intent,editable,canDisable,canIndex},
-      actions:{close, refresh, recover, index:generateIndex, save, change:changeDraft}});
+    const indexHint = card && !configured ? '向量服务未配置或未授权，仍可精确匹配。'
+      : card?.usable && configured ? '仅为已保存的记忆生成索引。' : '';
+    memoryReact?.({model:{path,status,indexStatus,indexHint,error:message,draft,loading,processing:busy,pending:!!intent,editable,canDisable,canIndex},
+      actions:{close, refresh, recover, index:generateIndex, save, change:changeDraft, showTip, hideTip}});
   }
   function changeDraft(field, value) {
     if (card && !intent && !processing && !loading) { draft = {...draft,[field]:value}; controls(); }
@@ -32,12 +35,9 @@ const todoModuleMemory = (() => {
   function display(value, details) {
     card = value; path = card.path; status = card.status;
     draft = {description:card.description, aliases:card.aliases.join('\n')};
-    if (details) {
-      configured = details.embedding_configured;
-      const labels = {not_indexed:'未生成索引',running:'索引处理中（超时后先核对）',ready:'索引已生成',failed:'索引失败，未重试',unknown:'索引结果未知',stale:'旧索引已失效'};
-      status += ' · ' + (labels[details.index_state] || details.index_state);
-      if (!configured) status += ' · 向量服务未配置或未授权，精确匹配可用';
-    }
+    if (details) configured = details.embedding_configured;
+    const indexState = details ? details.index_state : 'not_indexed';
+    indexStatus = Object.hasOwn(indexLabels, indexState) ? indexLabels[indexState] : '索引状态未知';
     controls();
   }
   const modulePath = id => '/memory/modules/' + encodeURIComponent(id);
@@ -54,7 +54,7 @@ const todoModuleMemory = (() => {
   async function refresh() {
     if (!target || !drawer.open || loading || processing) return;
     const ticket = ++sequence, id = target;
-    loading = true; card = null; message = ''; controls();
+    loading = true; card = null; status = ''; indexStatus = ''; message = ''; controls();
     try {
       const result = await readCard(id);
       if (isCurrent(ticket,id)) display(result.card,result);
@@ -67,10 +67,10 @@ const todoModuleMemory = (() => {
   function close() { drawer.close(); }
   function open(id) {
     if (!memoryReact || !id || drawer.open || processing) return;
-    target = id; card = null; path = ''; status = ''; message = ''; configured = false; loading = false;
+    target = id; card = null; path = ''; status = ''; indexStatus = ''; message = ''; configured = false; loading = false;
     draft = {description:'', aliases:''}; controls();
     if ($('#editor').open) $('#editor').close();
-    drawer.showModal(); drawer.querySelector('#memoryClose').focus(); void refresh();
+    drawer.showModal(); drawer.querySelector('#memoryTitle').focus(); void refresh();
   }
   drawer.addEventListener('close', () => {
     if (drawer.open) return;

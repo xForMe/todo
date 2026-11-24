@@ -128,6 +128,37 @@ dailyDialog.addEventListener('close',()=>{
  else if(wbView==='work')$(`#events [data-daily-row="${CSS.escape(dailyTarget)}"]`)?.focus({preventScroll:true});
  else dailyFocus();
 });
+const followHistoryDialog=document.createElement('dialog');
+followHistoryDialog.id='followHistoryDialog';
+followHistoryDialog.setAttribute('aria-labelledby','followHistoryTitle');
+document.body.append(followHistoryDialog);
+let followHistoryReact=null,followHistorySession=null;
+function mountFollowHistory(mount){followHistoryReact=mount(followHistoryDialog)}
+function openFollowHistory(id){
+ const item=get(id);
+ if(!followHistoryReact||followHistoryDialog.open||item?.type!=='event')return;
+ const session={id,name:item.name,view:null,error:''};
+ followHistorySession=session;
+ const paint=()=>followHistoryReact({...session,actions:{
+  close:()=>followHistoryDialog.close(),reload:read,
+ }});
+ async function read(){
+  session.error='';paint();$('#followHistoryClose')?.focus({preventScroll:true});
+  const current=()=>followHistoryDialog.open&&followHistorySession===session;
+  try{
+   const result=await api('/items/'+encodeURIComponent(id)+'/follow-up-history');
+   if(!current())return;
+   if(!Array.isArray(result?.records)||!Array.isArray(result.legacy_markers))throw Error('跟进历史响应无效');
+   session.view=result;
+  }catch(e){if(current())session.error=e.message;}
+  if(current())paint();
+ }
+ paint();followHistoryDialog.showModal();void read();
+}
+followHistoryDialog.addEventListener('close',()=>{
+ if(!followHistoryDialog.open){followHistorySession=null;followHistoryReact?.(null);}
+});
+
 function dailyCheckDate(){const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(wbView==='home'&&wbSnapshot&&wbSnapshot.today!==today&&!wbLoading&&!dailyBusy)loadWorkbench()}
 setInterval(dailyCheckDate,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wbView==='home'&&!dailyBusy)loadWorkbench()});

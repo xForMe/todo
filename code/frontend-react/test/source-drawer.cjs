@@ -14,6 +14,8 @@ const ids = ['sourceTitle', 'sourceContext', 'sourceForm', 'sourceAddressLabel',
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const thing = '00000000-0000-4000-8000-000000000003';
 const event = '00000000-0000-4000-8000-000000000004';
+const eventSourceId = '00000000-0000-4000-8000-000000000005';
+const structureError = '模拟事件结构读取失败';
 const otherThing = '00000000-0000-4000-8000-000000000007';
 const thingName = '交付材料 <初稿 & 合订>';
 const eventName = '核对会议 <记录 & 行动>';
@@ -21,7 +23,7 @@ const doc = name => `https://synthetic.feishu.cn/wiki/${name}`;
 const addresses = {
   firstChat: 'oc_AccountFirst', secondChat: 'oc_AccountSecond', addedChat: 'oc_AddedChat',
   thing: doc('ThingSeed'), event: doc('EventSeed'), other: doc('OtherThingSeed'),
-  addedThing: doc('NewThing'), addedEvent: doc('NewEvent'),
+  addedThing: doc('NewThing'), pendingThing: doc('PendingThing'),
 };
 const items = [
   ['g1', 'goal', null, '目标甲'], ['m1', 'module', 'g1', '模块甲'],
@@ -41,14 +43,14 @@ const failureSuffix = '；操作结果待核对，请刷新来源列表，不会
 async function intercept(context, page) {
   const records = new Map([
     ['chat-1', 'chat', '', addresses.firstChat], ['chat-2', 'chat', '', addresses.secondChat],
-    ['thing-1', 'document', thing, addresses.thing], ['event-1', 'document', event, addresses.event],
+    ['thing-1', 'document', thing, addresses.thing], [eventSourceId, 'document', event, addresses.event],
     ['other-1', 'document', otherThing, addresses.other],
   ].map(([id, kind, context, address]) => [id, {
     id, kind, context, address, version: 1, interval: 900, enabled: true, removed: false,
     ai_consent: false, status: '等待读取', content: '', last_run: 0,
   }]));
   const problems = [], traffic = [], writes = [];
-  let nextWrite = null, rejectReadback = false;
+  let nextWrite = null, rejectReadback = false, structureStatus = 503;
   const startup = Promise.withResolvers();
   page.once('close', startup.resolve);
   const visibleRecords = () => [...records.values()].filter(row => !row.removed).map(row => ({ ...row }));
@@ -114,7 +116,10 @@ async function intercept(context, page) {
         }
       }
       if (method !== 'GET') return reject('Unexpected write');
-      if (pathname === `/api/events/${event}/structure`) return json({ ...snapshot, events: items.filter(row => row.parent === thing), snapshot: '0'.repeat(64) });
+      if (pathname === `/api/events/${event}/structure`) {
+        if (structureStatus !== 200) return route.fulfill({ status: structureStatus, json: { detail: structureError } });
+        return json({ ...snapshot, events: items.filter(row => row.parent === thing), snapshot: '0'.repeat(64) });
+      }
       const responses = {
         '/api/session': {}, '/api/items': items, '/api/workbench': snapshot, '/api/priorities': priorities,
         '/api/sources/follow': [], '/api/sources/suggestions': [], '/api/sources/unmatched': [],
@@ -136,6 +141,7 @@ async function intercept(context, page) {
   return {
     problems, traffic, writes,
     releaseBundle: startup.resolve,
+    setStructureStatus(status) { structureStatus = status; },
     expectWrite(fields, outcome = 'saved', id) {
       assert.equal(nextWrite, null, 'Previous expected write must already have been sent');
       nextWrite = { fields, outcome, id };
@@ -191,6 +197,12 @@ async function exercise(page, fixture) {
   const chatInput = address('群聊会话 ID');
   const documentInput = address('飞书云文档链接');
   const events = page.locator('#events');
+  const eventDrawer = page.locator('#eventDrawer');
+  const eventSourceEntry = button(eventDrawer, '关联云文档');
+  const closeEventDetails = async () => {
+    await button(eventDrawer, '关闭').click();
+    await eventDrawer.waitFor({ state: 'hidden' });
+  };
   const goal = page.locator('#goalSelect');
   const card = value => list.locator('.sourceCard').filter({ has: page.getByText(value, { exact: true }) });
   const assertCards = async (...expected) => {
@@ -302,6 +314,11 @@ async function exercise(page, fixture) {
 
   await goal.selectOption('g1');
   await events.getByRole('heading', { name: thingName, exact: true }).waitFor();
+  const eventRow = events.locator('tbody tr').filter({ has: page.locator(`[data-event="${event}"]`) });
+  const eventDetails = button(eventRow, '详情');
+  await text(events, `事件层级加载失败：${structureError}`);
+  await eventRow.waitFor();
+  assert.equal(await eventRow.getByRole('button', { name: /云文档/ }).count(), 0, 'Compact event rows do not expose a cloud document shortcut');
   await button(events, '关联云文档').click();
   await drawer.getByRole('heading', { name: '云文档与跟进依据', exact: true }).waitFor();
   await text(contextLine, `所属事情：${thingName}`);
@@ -324,17 +341,16 @@ async function exercise(page, fixture) {
   await advancePoll(); // Clear the previous save notice before the independent unknown-write scenario.
   await notice.getByText(success, { exact: true }).waitFor({ state: 'hidden' });
 
-  const eventRow = events.locator('tbody tr').filter({ has: page.locator(`[data-event="${event}"]`) });
-  await button(eventRow, '云文档').click();
-  await text(contextLine, `所属事件：${eventName}`);
-  await assertCards(addresses.event);
+  await button(events, '关联云文档').click();
+  await text(contextLine, `所属事情：${thingName}`);
+  await assertCards(addresses.thing, addresses.addedThing);
   await assertFreshForm(documentInput);
   assert.equal(await interval.inputValue(), '3600');
-  await documentInput.fill(addresses.addedEvent);
+  await documentInput.fill(addresses.pendingThing);
   await read.check();
   await ai.check();
-  const eventFields = formFields('document', event, addresses.addedEvent, 3600, true);
-  fixture.expectWrite(eventFields, 'lostBeforeCommit');
+  const pendingFields = formFields('document', thing, addresses.pendingThing, 3600, true);
+  fixture.expectWrite(pendingFields, 'lostBeforeCommit');
   await save.click();
   await text(error, /操作结果待核对.*不会自动重试/);
   const original = fixture.writes.at(-1);
@@ -342,28 +358,28 @@ async function exercise(page, fixture) {
   assert.notEqual(await notice.textContent(), success);
   await close.click();
   await drawer.waitFor({ state: 'hidden' });
-  await button(eventRow, '云文档').click();
+  await button(events, '关联云文档').click();
   await drawer.waitFor();
-  assert.equal(await documentInput.inputValue(), addresses.addedEvent, 'Reopening the pending source preserves its draft');
+  assert.equal(await documentInput.inputValue(), addresses.pendingThing, 'Reopening the pending source preserves its draft');
   await refresh.click();
   await text(error, '上次操作仍需核对；原操作标识保留，可手动再次提交');
-  await assertCards(addresses.event);
+  await assertCards(addresses.thing, addresses.addedThing);
   await advancePoll();
   assert.equal(fixture.writes.length, 4, 'Neither manual readback nor polling resends an unknown write');
 
   // Only another explicit click sends the unchanged original operation; the reply is lost after commit.
-  fixture.expectWrite(eventFields, 'lostAfterCommit', original.id);
+  fixture.expectWrite(pendingFields, 'lostAfterCommit', original.id);
   await save.click();
   await text(error, /操作结果待核对.*不会自动重试/);
   assert.deepEqual(fixture.writes.at(-1), original);
   await advancePoll();
   await text(error, '上次操作已读回确认');
-  await assertCards(addresses.event, addresses.addedEvent);
+  await assertCards(addresses.thing, addresses.addedThing, addresses.pendingThing);
   fixture.assertReadBack(fixture.writes.at(-1), 1);
   assert.equal(fixture.writes.length, 5, 'A successful polling readback must not resend the write');
 
-  const added = card(addresses.addedEvent);
-  const paused = { ...eventFields, enabled: false, consent: false, expected_version: 1 };
+  const added = card(addresses.pendingThing);
+  const paused = { ...pendingFields, enabled: false, consent: false, expected_version: 1 };
   fixture.expectWrite(paused, 'readbackFailed', original.id);
   await button(added, '暂停').click();
   await text(error, '来源已提交，列表读回失败；请刷新来源列表核对，不会自动重试');
@@ -377,7 +393,7 @@ async function exercise(page, fixture) {
   fixture.assertReadBack(fixture.writes.at(-1), 2);
 
   const change = async (label, enabled, removed, version, count) => {
-    const fields = { ...eventFields, enabled, removed, consent: enabled, expected_version: version };
+    const fields = { ...pendingFields, enabled, removed, consent: enabled, expected_version: version };
     fixture.expectWrite(fields, 'saved', original.id);
     await button(added, label).click();
     if (removed) await added.waitFor({ state: 'detached' });
@@ -386,13 +402,75 @@ async function exercise(page, fixture) {
   };
   await change('恢复读取', true, false, 2, 7);
   await change('移除关联', false, true, 3, 8);
-  await assertCards(addresses.event);
-  await advancePoll();
-  await assertCards(addresses.event);
-  assert.equal(fixture.writes.length, 8, 'No write after the final read-only poll');
+  await assertCards(addresses.thing, addresses.addedThing);
   await assertOwnership(drawer);
   await close.click();
   await drawer.waitFor({ state: 'hidden' });
+  await advancePoll();
+  await notice.getByText(success, { exact: true }).waitFor({ state: 'hidden' });
+
+  // A structural outage must not hide existing event sources or fall back to the matter's context.
+  await eventDetails.click();
+  await text(eventDrawer.locator('#eventError'), structureError);
+  assert.equal(await button(eventDrawer, '拆分').count(), 0, 'An unavailable structure does not enable structural actions');
+  await eventSourceEntry.click();
+  await text(contextLine, `所属事件：${eventName}`);
+  await assertCards(addresses.event);
+  assert.equal(fixture.writes.length, 8, 'Opening the fallback only reads sources');
+  await close.click();
+  await drawer.waitFor({ state: 'hidden' });
+  await eventSourceEntry.and(page.locator(':focus')).waitFor();
+  await closeEventDetails();
+
+  for (const status of [403, 404]) {
+    fixture.setStructureStatus(status);
+    await eventDetails.click();
+    await text(eventDrawer.locator('#eventError'), structureError);
+    assert.equal(await eventSourceEntry.count(), 0, 'No source fallback for a forbidden or missing event');
+    await closeEventDetails();
+  }
+
+  fixture.setStructureStatus(200);
+  await eventDetails.click();
+  await eventDrawer.getByRole('heading', { name: eventName, exact: true }).waitFor();
+  await button(eventDrawer, '查看跟进历史').waitFor();
+  await eventSourceEntry.click();
+  await text(contextLine, `所属事件：${eventName}`);
+  await assertCards(addresses.event);
+  await assertFreshForm(documentInput);
+
+  const existingEvent = card(addresses.event);
+  const pauseEvent = { ...formFields('document', event, addresses.event, 900, false),
+    enabled: false, consent: false, expected_version: 1 };
+  fixture.expectWrite(pauseEvent, 'readbackFailed', eventSourceId);
+  await button(existingEvent, '暂停').click();
+  await text(error, '来源已提交，列表读回失败；请刷新来源列表核对，不会自动重试');
+  await button(existingEvent, '移除关联').click();
+  await text(notice, '请刷新来源列表核对已提交的操作');
+  assert.equal(fixture.writes.length, 9, 'An acknowledged pause blocks removal until readback');
+  await refresh.click();
+  await text(error, '上次操作已读回确认');
+  await text(existingEvent, '已暂停 · 已暂停');
+  fixture.assertReadBack(fixture.writes.at(-1), 2);
+
+  fixture.expectWrite({ ...pauseEvent, removed: true, expected_version: 2 }, 'saved', eventSourceId);
+  await button(existingEvent, '移除关联').click();
+  await text(list, '当前上下文尚未关联来源');
+  await didSave(10, 3);
+  const finalRead = page.waitForResponse(response => new URL(response.url()).pathname === '/api/sources' &&
+    response.request().method() === 'GET' && response.ok());
+  await advancePoll();
+  const sources = await (await finalRead).json();
+  assert.ok(!sources.some(row => row.context === event), 'The removed event document stays removed after polling');
+  for (const address of [addresses.thing, addresses.addedThing]) {
+    assert.ok(sources.some(row => row.context === thing && row.address === address && row.enabled),
+      'Managing an event source does not affect matter-scoped documents');
+  }
+  assert.equal(fixture.writes.length, 10, 'No write after the final read-only poll');
+  await assertOwnership(drawer);
+  await close.click();
+  await drawer.waitFor({ state: 'hidden' });
+  await closeEventDetails();
 }
 
 async function verify() {
@@ -409,7 +487,7 @@ async function verify() {
       try {
         await exercise(page, fixture);
         assert.deepEqual(fixture.problems, []);
-        console.log(`React source drawer passed: 3 scopes, 8 explicit writes, 6 simulated commits, GET readback and polling; no external requests or page errors.`);
+        console.log(`React source drawer passed: chat, matter and event scopes, event detail and structure fallback, 10 explicit writes, 8 simulated commits, GET readback and polling; no external requests or page errors.`);
       } catch (error) {
         if (fixture.problems.length) console.error(`React fixture problems: ${fixture.problems.join('; ')}`);
         throw new Error(`React: ${error.message}`, { cause: error });

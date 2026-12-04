@@ -108,7 +108,7 @@ function ThingRow({ row, watchDisabled, onSelect, onPriority, onAttention }) {
 }
 
 export function WorkThings({ rows, emptyType, canAddThing, priorityAvailable, dueOnly, watchedOnly, showCompleted,
-  watchError, watchDisabled, onDueOnly, onWatchedOnly, onShowCompleted,
+  watchDisabled, onDueOnly, onWatchedOnly, onShowCompleted,
   onSelect, onOpen, onPriority, onAttention, onShowTip, onHideTip }) {
   const tips = { onShowTip, onHideTip };
   const emptyName = emptyNames[emptyType];
@@ -123,11 +123,11 @@ export function WorkThings({ rows, emptyType, canAddThing, priorityAvailable, du
     <div id="priorityNotice">
       {!priorityAvailable && '优先级读取失败，请刷新页面重试'}
       <label><input type="checkbox" checked={dueOnly}
-        onChange={event => onDueOnly(event.currentTarget.checked)} /> 仅本周待评估</label>
+        onChange={event => onDueOnly(event.currentTarget.checked)} /> 待评估</label>
       <label id="wbOnlyLabel"><input type="checkbox" checked={watchedOnly}
-        onChange={event => onWatchedOnly(event.currentTarget.checked)} /> {`仅关注${watchError ? '（关注读取失败）' : ''}`}</label>
+        onChange={event => onWatchedOnly(event.currentTarget.checked)} /> 关注</label>
       <label><input type="checkbox" checked={showCompleted}
-        onChange={event => onShowCompleted(event.currentTarget.checked)} /> 显示已完成</label>
+        onChange={event => onShowCompleted(event.currentTarget.checked)} /> 已完成</label>
     </div>
     <div id="things">
       {emptyName ? <div className="empty">

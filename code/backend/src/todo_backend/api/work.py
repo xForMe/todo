@@ -139,6 +139,20 @@ def workbench_snapshot(request: Request, identity: Identity) -> dict[str, object
     return snapshot(request.app.state.engine, identity)
 
 
+@router.get("/calendar-ledger")
+def calendar_ledger_view(
+    request: Request, response: Response, identity: Identity, month: str | None = None
+) -> dict[str, object]:
+    """Return the authenticated account's read-only calendar ledger for one month."""
+    from todo_backend.modules.work.calendar_ledger import read_ledger
+
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return read_ledger(request.app.state.engine, identity, month)
+    except WorkError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+
+
 @router.post("/items/{item_id}/attention", response_model=ItemOutput)
 def attention_write(
     item_id: str, data: AttentionInput, request: Request, identity: Identity

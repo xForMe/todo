@@ -2,7 +2,7 @@
 const todoWorkspaceShell = (() => {
   const navHost = $('.topbar'), barHost = $('.workspaceBar');
   const entries = new Map();
-  let date = '', view = 'home', reactNav = null, reactBar = null;
+  let date = '', view = 'ledger', reactNav = null, reactBar = null;
 
   function renderBar() {
     reactBar?.({date, entries:[...entries.values()], showTip, hideTip});

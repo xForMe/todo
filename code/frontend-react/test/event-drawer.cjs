@@ -151,6 +151,7 @@ async function intercept(context, page) {
       }
       const responses = {
         '/api/session': {}, '/api/items': items, '/api/workbench': snapshot(), '/api/priorities': priorities,
+        '/api/calendar-ledger': { today: '2026-11-19', month: '2026-11', prev_month: '2026-10', next_month: '2026-12', days: [], things: [] },
         '/api/sources': [], '/api/sources/suggestions': [], '/api/sources/unmatched': [], '/api/sources/follow': [],
         '/api/plan-history-counts': {},
       };
@@ -349,6 +350,7 @@ async function exercise(page, fixture) {
   await page.locator('body:not([data-ui-startup])').waitFor({ state: 'attached' });
   await page.locator('#events[data-events-ui="react"]').waitFor({ state: 'attached' });
   await assertShellIdentity();
+  await page.getByRole('button', { name: '进入工作台', exact: true }).click();
   await page.getByRole('button', { name: '目标与事情', exact: true }).click();
   await page.locator('#events .progressSummary').filter({ hasText: '最末级完成' }).waitFor();
   const pageHintLabel = `完成：${currentName}`;

@@ -45,6 +45,7 @@ async function test(browser, width) {
         body:JSON.stringify({name:byTab[i][1],evidence:'飞书原文'}),
       }));
       const data = {'/api/session':{},'/api/items':items,'/api/workbench':{items,priorities,today:'2026-11-20',branches:[],links:[],attention:[],dependencies:[]},
+        '/api/calendar-ledger':{today:'2026-11-20',month:'2026-11',prev_month:'2026-10',next_month:'2026-12',days:[],things:[]},
         '/api/priorities':priorities,'/api/sources':[],'/api/sources/suggestions':suggestions,'/api/sources/follow':[],
         '/api/sources/unmatched':[{source_id:'chat',message_id:'message',version:1,content:unmatchedContent,processed:true,can_retry:true}],
         '/api/plan-history-counts':{},'/api/decomposition/types':[]};
@@ -81,6 +82,7 @@ async function test(browser, width) {
     };
 
     await page.goto(origin);
+    await page.getByRole('button',{name:'进入工作台',exact:true}).click();
     await page.getByRole('button',{name:'事件识别，2 待确认',exact:true}).waitFor();
     await open();
     await assertTabs(byTab[0][0]);

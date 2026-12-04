@@ -417,7 +417,7 @@ async function assertDrawerOwnership(drawer, selectors) {
     await assertShellOwnership(page);
     await assertShellEntrypoints(page);
     const work = page.locator('#workPage');
-    const completed = work.getByRole('checkbox',{name:'显示已完成',exact:true,includeHidden:true});
+    const completed = work.getByRole('checkbox',{name:'已完成',exact:true,includeHidden:true});
     const contract = work.locator('#things .thing').filter({hasText:'合同签约'});
     assert.equal(await completed.isChecked(),false);
     assert.equal(await contract.count(),0,'Completed matter stays hidden before confirmation');

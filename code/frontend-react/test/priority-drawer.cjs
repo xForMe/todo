@@ -110,6 +110,7 @@ async function intercept(context, page) {
       }
       const responses = {
         '/api/session': {}, '/api/items': items, '/api/workbench': snapshot(), '/api/plan-history-counts': {},
+        '/api/calendar-ledger': { today: '2026-11-19', month: '2026-11', prev_month: '2026-10', next_month: '2026-12', days: [], things: [] },
         '/api/sources': [], '/api/sources/suggestions': [], '/api/sources/unmatched': [], '/api/sources/follow': [],
       };
       if (Object.hasOwn(responses, pathname)) return route.fulfill({ json: responses[pathname] });
@@ -224,6 +225,7 @@ async function exercise(page, fixture) {
     await page.locator('body:not([data-ui-startup])').waitFor({ state: 'attached' });
     assert.deepEqual(await shellState(), { original: true, native: true, open: false, children: 0, mounted: true },
       'React mounts the original empty dialog without opening it');
+    await page.getByRole('button', { name: '进入工作台', exact: true }).click();
     await openReview();
     await page.getByRole('dialog', { name, exact: true }).waitFor();
     await text(drawer.locator('#priorityName'), thingName);

@@ -7,6 +7,7 @@ const paths = {
   recognition:'M18 8a6 6 0 0 0-12 0c0 5-3 7-3 9h18c0-2-3-4-3-9M10 21h4',
   move:'M4 5h8M4 5v14h8M10 12h11m-5-5 5 5-5 5',
   trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
+  calendar:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
 };
 function Icon({ name, inline=false }) {
   return <svg className={inline?'icon':undefined} viewBox="0 0 24 24" aria-hidden="true">
@@ -23,6 +24,9 @@ export function WorkspaceNavigation({ view, navigate, settings }) {
     <div className="brand"><span className="brandMark"><Icon name="brand" inline/></span><div><strong>行间</strong><small>目标与行动</small></div></div>
     <p className="navCaption">工作空间</p>
     <nav className="navGroup" aria-label="主导航">
+      <button type="button" id="workbenchLedgerNav" data-workbench-view="ledger" title="按月查看关键事项进展、延期与重点关注"
+        className={view==='ledger'?'active':undefined} aria-current={view==='ledger'?'page':undefined}
+        onClick={()=>navigate('ledger')}><Icon name="calendar" inline/> 日历台账</button>
       <button type="button" id="workbenchHomeNav" data-workbench-view="home" title="查看全部目标的行动与关注"
         className={view==='home'?'active':undefined} aria-current={view==='home'?'page':undefined}
         onClick={()=>navigate('home')}><Icon name="grid" inline/> 工作台</button>

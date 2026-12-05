@@ -126,6 +126,7 @@ async function intercept(context, page, holdBundle) {
       }
       const responses = {
         '/api/session': {}, '/api/items': items, '/api/workbench': snapshot(), '/api/priorities': priorities,
+        '/api/calendar-ledger': { today: '2026-11-19', month: '2026-11', prev_month: '2026-10', next_month: '2026-12', days: [], things: [] },
         '/api/sources': [], '/api/sources/suggestions': [], '/api/sources/unmatched': [], '/api/sources/follow': [],
         '/api/plan-history-counts': {},
         '/api/events/e1/structure': { ...snapshot(), events: [find('e1')], snapshot: '0'.repeat(64) },
@@ -298,6 +299,7 @@ async function exercise(page, fixture) {
   await page.goto(`${origin}/`);
   await page.locator('body:not([data-ui-startup])').waitFor({ state: 'attached' });
   await page.locator('#editor > #form[data-react-owned]').waitFor({ state: 'attached' });
+  await page.getByRole('button', { name: '进入工作台', exact: true }).click();
   await page.getByRole('button', { name: '目标与事情', exact: true }).click();
   await editEvent(initialValues.name).waitFor();
 
@@ -627,6 +629,7 @@ async function exercisePendingDrawer(page, fixture, width) {
   await page.locator('body:not([data-ui-startup])').waitFor({ state: 'attached' });
   await drawer.and(page.locator('[data-react-owned]')).waitFor({ state: 'attached' });
   await tools.and(page.locator('[data-react-owned]')).waitFor({ state: 'attached' });
+  await button(page, '进入工作台').click();
   await button(page, '目标与事情').click();
   await editEvent(initialValues.name).waitFor();
   await button(tools, '刷新数据').waitFor();
@@ -787,6 +790,7 @@ async function verifyDelayedBundle(browser) {
       'React mounts into the original pending drawer without opening it during startup');
     assert.equal(await tools.evaluate((node, original) => node === original && node.hasAttribute('data-react-owned'), originalTools), true,
       'React mounts into the original connection tools host');
+    await page.getByRole('button', { name: '进入工作台', exact: true }).click();
     await workTab.click();
     await work.locator('#editModule').click();
     await ownership(editor);

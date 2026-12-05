@@ -1,0 +1,1010 @@
+/* REQ-F-024 / PRO-024: Calendar Ledger futuristic dark full-screen dashboard. */
+body[data-view="ledger"] {
+  background: #070b18;
+  height: 100vh;
+  overflow: hidden;
+}
+
+body[data-view="ledger"] .topbar,
+body[data-view="ledger"] .workspaceBar {
+  display: none !important;
+}
+
+body[data-view="ledger"] main {
+  margin-left: 0 !important;
+  padding: 0 !important;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#calendarLedger {
+  --cl-bg: #070b18;
+  --cl-card: rgba(20, 28, 52, .68);
+  --cl-line: rgba(120, 150, 255, .16);
+  --cl-text: #e6ecff;
+  --cl-muted: #8a97c2;
+  --cl-accent: #5b8cff;
+  --cl-accent2: #b06bff;
+  --cl-follow: #2ee6a6;
+  --cl-change: #ffb547;
+  --cl-due: #ff4d6d;
+  --cl-star: #ffd166;
+  --cl-glow: 0 0 0 1px rgba(91, 140, 255, .38), 0 0 24px rgba(91, 140, 255, .26);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  border-radius: 0;
+  overflow: hidden;
+  color: var(--cl-text);
+  background:
+    radial-gradient(900px 500px at 10% -10%, rgba(91, 140, 255, .24), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, rgba(176, 107, 255, .20), transparent 60%),
+    radial-gradient(700px 600px at 50% 120%, rgba(46, 230, 166, .12), transparent 60%),
+    var(--cl-bg);
+}
+
+#calendarLedger::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(120, 150, 255, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 150, 255, .055) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 82%);
+}
+
+#calendarLedger > :not(.clDrawer) {
+  position: relative;
+  z-index: 1;
+}
+
+#calendarLedger > .clHeader {
+  z-index: 20;
+}
+
+.clHeader {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  min-height: 56px;
+  padding: 10px 20px;
+  background: rgba(7, 11, 24, .82);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--cl-line);
+}
+
+.clHeader h1 {
+  font-size: 18px;
+  line-height: 32px;
+  margin: 0;
+  letter-spacing: 1.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: linear-gradient(90deg, #8fb0ff, #c08bff 50%, #5ff3c4);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(143, 176, 255, .35));
+}
+
+.clSep {
+  width: 1px;
+  height: 18px;
+  background: var(--cl-line);
+  flex: none;
+}
+
+.clMonth {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.clMonthGroup {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--cl-line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .04);
+  overflow: hidden;
+}
+
+#calendarLedger .clMonthGroup button {
+  height: 30px;
+  min-height: 30px;
+  width: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+}
+
+#calendarLedger .clMonthGroup button:hover:not(:disabled) {
+  background: rgba(91, 140, 255, .2);
+  box-shadow: none;
+}
+
+.clMonthGroup strong {
+  min-width: 96px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px rgba(91, 140, 255, .55);
+}
+
+#calendarLedger button {
+  min-height: 32px;
+  padding: 5px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--cl-text);
+  border: 1px solid var(--cl-line);
+  background: rgba(255, 255, 255, .04);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: all .18s;
+}
+
+#calendarLedger .clHeader button {
+  height: 32px;
+  padding: 0 12px;
+  line-height: 1;
+}
+
+#calendarLedger button:hover:not(:disabled) {
+  border-color: rgba(91, 140, 255, .62);
+  box-shadow: var(--cl-glow);
+  color: #fff;
+  background: rgba(91, 140, 255, .12);
+}
+
+#calendarLedger button.clEnterBtn {
+  border-color: rgba(91, 140, 255, .58);
+  background: linear-gradient(90deg, rgba(91, 140, 255, .28), rgba(176, 107, 255, .24));
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 0 18px rgba(91, 140, 255, .25);
+}
+
+#calendarLedger button.clEnterBtn:hover:not(:disabled) {
+  background: linear-gradient(90deg, rgba(91, 140, 255, .44), rgba(176, 107, 255, .38));
+  box-shadow: 0 0 24px rgba(91, 140, 255, .48);
+}
+
+#calendarLedger button:focus-visible,
+#calendarLedger input:focus-visible,
+#calendarLedger summary:focus-visible {
+  outline: 2px solid var(--cl-accent);
+  outline-offset: 2px;
+}
+
+#calendarLedger input[type="checkbox"] {
+  accent-color: var(--cl-accent);
+}
+
+.clLegend {
+  display: inline-flex;
+  gap: 12px;
+  color: var(--cl-muted);
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .025);
+  border: 1px solid rgba(120, 150, 255, .1);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.clLegend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.clFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
+  color: #c3cbea;
+  font-size: 13px;
+}
+
+#calendarLedger details,
+#calendarLedger label {
+  margin: 0;
+}
+
+.clFilterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--cl-line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .04);
+  color: var(--cl-text);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+  transition: all .18s;
+}
+
+.clFilterChip:hover {
+  border-color: rgba(91, 140, 255, .55);
+  background: rgba(91, 140, 255, .1);
+}
+
+.clFilterChip.active {
+  border-color: rgba(91, 140, 255, .72);
+  background: rgba(91, 140, 255, .2);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(91, 140, 255, .25);
+}
+
+.clFilterChip input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.clOwners {
+  position: relative;
+}
+
+.clOwners summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--cl-line);
+  border-radius: 8px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, .04);
+  color: var(--cl-text);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: all .18s;
+}
+
+.clOwners summary:hover {
+  border-color: rgba(91, 140, 255, .55);
+  background: rgba(91, 140, 255, .1);
+}
+
+.clOwners summary::after {
+  content: "▾";
+  font-size: 11px;
+  color: var(--cl-muted);
+}
+
+.clOwners[open] summary {
+  border-color: rgba(91, 140, 255, .72);
+  background: rgba(91, 140, 255, .18);
+  color: #fff;
+}
+
+.clOwners summary::-webkit-details-marker {
+  display: none;
+}
+
+.clOwnersPop {
+  position: absolute;
+  right: 0;
+  top: 38px;
+  z-index: 40;
+  background: #0f1630;
+  border: 1px solid rgba(91, 140, 255, .42);
+  border-radius: 10px;
+  padding: 8px 10px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .72), 0 0 0 1px rgba(91, 140, 255, .18);
+  min-width: 180px;
+  max-height: 280px;
+  overflow-y: auto;
+  color: var(--cl-text);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(91, 140, 255, .45) transparent;
+}
+
+.clOwnersPop label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--cl-text);
+  white-space: nowrap;
+}
+
+.clOwnersPop label:hover {
+  background: rgba(91, 140, 255, .16);
+}
+
+.clOwnersPop input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  flex: none;
+}
+
+.clOwnersFoot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+  margin-top: 6px;
+  border-top: 1px solid var(--cl-line);
+}
+
+#calendarLedger .clOwnersFoot button {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.clBanner {
+  margin: 14px 22px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--cl-line);
+  background: rgba(255, 255, 255, .05);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.clBanner.error {
+  border-color: rgba(255, 77, 109, .55);
+  background: rgba(255, 77, 109, .14);
+  color: #ffd5dc;
+}
+
+.clBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 16px;
+  padding: 14px 20px 16px;
+  overflow: hidden;
+}
+
+.clCal,
+.clPanel {
+  background: var(--cl-card);
+  border: 1px solid var(--cl-line);
+  border-radius: 16px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+.clCal {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.clGrid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto repeat(var(--weeks, 5), minmax(0, 1fr));
+}
+
+.clWk {
+  padding: 8px 10px;
+  color: var(--cl-muted);
+  border-bottom: 1px solid var(--cl-line);
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.clDay {
+  --heat: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--cl-line);
+  border-bottom: 1px solid var(--cl-line);
+  padding: 5px 6px;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(91, 140, 255, calc(var(--heat) * .24)), transparent 70%);
+  transition: background .25s, box-shadow .25s;
+  animation: clRise .45s both;
+  animation-delay: calc(var(--i, 0) * 10ms);
+}
+
+.clDay:hover {
+  background-color: rgba(91, 140, 255, .06);
+}
+
+.clDay:nth-child(7n) {
+  border-right: 0;
+}
+
+.clDay.out {
+  opacity: .28;
+}
+
+.clDay.today {
+  box-shadow: inset 0 0 0 1.5px var(--cl-accent), inset 0 0 30px rgba(91, 140, 255, .35);
+}
+
+.clDay.today .clDnum {
+  color: #fff;
+}
+
+.clDay.today .clDnumLeft::after {
+  content: "TODAY";
+  margin-left: 6px;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--cl-accent), var(--cl-accent2));
+  letter-spacing: 1px;
+  box-shadow: 0 0 12px rgba(91, 140, 255, .7);
+}
+
+.clDay.hl {
+  box-shadow: inset 0 0 0 1.5px var(--cl-accent2), inset 0 0 36px rgba(176, 107, 255, .35);
+}
+
+.clDnum {
+  flex: none;
+  font-weight: 700;
+  font-size: 14px;
+  margin-bottom: 3px;
+  color: #c8d2f5;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.clDnumLeft {
+  display: inline-flex;
+  align-items: center;
+}
+
+#calendarLedger button.clDayCount {
+  min-height: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+  border-radius: 99px;
+  border-color: rgba(120, 150, 255, .28);
+  background: rgba(91, 140, 255, .12);
+  color: #a9c2ff;
+}
+
+#calendarLedger button.clDayCount:hover {
+  background: rgba(91, 140, 255, .28);
+  color: #fff;
+  box-shadow: none;
+}
+
+.clDayRows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(91, 140, 255, .38) transparent;
+}
+
+.clDayRows::-webkit-scrollbar {
+  width: 4px;
+}
+
+.clDayRows::-webkit-scrollbar-thumb {
+  background: rgba(91, 140, 255, .38);
+  border-radius: 99px;
+}
+
+.clDayRows::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.clDnum .clFullDate {
+  display: none;
+  font-weight: 400;
+  color: var(--cl-muted);
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+#calendarLedger button.clRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  width: 100%;
+  min-height: 22px;
+  text-align: left;
+  border: 1px solid transparent;
+  padding: 2px 5px;
+  margin-bottom: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .04);
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 12px;
+}
+
+#calendarLedger button.clRow:hover {
+  background: rgba(91, 140, 255, .18);
+  border-color: rgba(91, 140, 255, .52);
+  transform: translateX(2px);
+  box-shadow: none;
+}
+
+#calendarLedger button.clRow.focus {
+  background: linear-gradient(90deg, rgba(255, 209, 102, .16), rgba(255, 255, 255, .03));
+  border-left: 2px solid var(--cl-star);
+}
+
+#calendarLedger button.clRow.hl {
+  background: rgba(176, 107, 255, .26);
+  border-color: rgba(176, 107, 255, .72);
+  box-shadow: 0 0 14px rgba(176, 107, 255, .45);
+}
+
+.clRow .clNm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+.clOw {
+  color: var(--cl-muted);
+  font-size: 11px;
+  flex: none;
+}
+
+.clStar {
+  color: var(--cl-star);
+  text-shadow: 0 0 8px rgba(255, 209, 102, .8);
+  flex: none;
+}
+
+.clTag {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.clTag.follow {
+  background: var(--cl-follow);
+  box-shadow: 0 0 8px var(--cl-follow);
+}
+
+.clTag.change {
+  background: var(--cl-change);
+  box-shadow: 0 0 8px var(--cl-change);
+}
+
+.clTag.due {
+  background: var(--cl-due);
+  box-shadow: 0 0 8px var(--cl-due);
+  animation: clPulse 1.6s infinite;
+}
+
+#calendarLedger button.clMore {
+  border: 0;
+  background: none;
+  color: #8fb0ff;
+  min-height: 20px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+#calendarLedger button.clMore:hover {
+  box-shadow: none;
+  background: none;
+  text-decoration: underline;
+}
+
+.clSide {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.clPanel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 16px;
+}
+
+.clPanelBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.clPanel h2 {
+  font-size: 14px;
+  margin: 0 0 10px;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cl-text);
+}
+
+.clPanel h2::before {
+  content: "";
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(var(--cl-accent), var(--cl-accent2));
+  box-shadow: 0 0 10px var(--cl-accent);
+}
+
+#calendarLedger button.clItem {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 9px 10px;
+  margin-bottom: 6px;
+  line-height: 1.45;
+  background: rgba(255, 255, 255, .035);
+}
+
+#calendarLedger button.clItem.active {
+  border-color: rgba(176, 107, 255, .72);
+  background: rgba(176, 107, 255, .16);
+  box-shadow: 0 0 18px rgba(176, 107, 255, .35);
+}
+
+.clItemTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.clMetrics {
+  color: var(--cl-muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.clBar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .07);
+  margin-top: 7px;
+  overflow: hidden;
+}
+
+.clBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cl-change), var(--cl-due));
+  box-shadow: 0 0 10px var(--cl-due);
+  animation: clGrow .9s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.clBad {
+  color: var(--cl-due);
+  font-weight: 700;
+  text-shadow: 0 0 8px rgba(255, 77, 109, .5);
+}
+
+.clEmpty {
+  color: var(--cl-muted);
+  padding: 10px 4px;
+  font-size: 13px;
+}
+
+.clMonthEmpty {
+  grid-column: 1 / -1;
+  padding: 20px;
+  text-align: center;
+  color: var(--cl-muted);
+}
+
+#calendarLedger .clDrawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100vh;
+  width: 440px;
+  max-width: 100vw;
+  padding: 18px 22px;
+  overflow: auto;
+  z-index: 30;
+  color: var(--cl-text);
+  background: rgba(12, 17, 36, .94);
+  backdrop-filter: blur(20px);
+  border-left: 1px solid rgba(91, 140, 255, .38);
+  box-shadow: -20px 0 60px rgba(0, 0, 0, .55), -1px 0 24px rgba(91, 140, 255, .25);
+  transform: translateX(105%);
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform .32s cubic-bezier(.2, .8, .2, 1), visibility .32s;
+}
+
+#calendarLedger .clDrawer.open {
+  transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.clDrawerHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.clDrawer h3 {
+  margin: 8px 0 4px;
+  font-size: 18px;
+}
+
+.clDrawer h4 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  color: #aebaf0;
+  letter-spacing: 1px;
+}
+
+.clPath {
+  color: var(--cl-muted);
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+
+.clKv {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 5px 10px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.clKv dt {
+  color: var(--cl-muted);
+}
+
+.clKv dd {
+  margin: 0;
+}
+
+.clChips {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.clChip {
+  flex: 1;
+  text-align: center;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--cl-line);
+  color: var(--cl-muted);
+  font-size: 12px;
+  background: linear-gradient(160deg, rgba(91, 140, 255, .14), rgba(176, 107, 255, .06));
+}
+
+.clChip b {
+  display: block;
+  font-size: 22px;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.clChip b.clBad {
+  color: var(--cl-due);
+}
+
+.clBox {
+  border: 1px solid var(--cl-line);
+  border-left: 2px solid var(--cl-follow);
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin: 8px 0;
+  background: rgba(255, 255, 255, .035);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.clBox.change {
+  border-left-color: var(--cl-change);
+}
+
+.clBox.due {
+  border-left-color: var(--cl-due);
+}
+
+.clBoxMeta {
+  color: var(--cl-muted);
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.clDrawerActions {
+  margin: 12px 0 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#calendarLedger button.clInlineLink {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 0;
+  color: #9ec0ff;
+  font-weight: 600;
+  text-align: left;
+  border-radius: 4px;
+}
+
+#calendarLedger button.clInlineLink:hover {
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  text-decoration: underline;
+}
+
+.clEventList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clEventCard {
+  border: 1px solid var(--cl-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, .035);
+}
+
+.clEventHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.clEventTitle {
+  font-size: 13px;
+}
+
+.clEventMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--cl-muted);
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.clEventOps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#calendarLedger .clEventOps button {
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 12px;
+}
+
+@keyframes clRise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes clPulse {
+  50% {
+    box-shadow: 0 0 2px var(--cl-due);
+    opacity: .55;
+  }
+}
+
+@keyframes clGrow {
+  from {
+    width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #calendarLedger *,
+  #calendarLedger *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 960px) {
+  body[data-view="ledger"],
+  body[data-view="ledger"] main,
+  #calendarLedger {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+  .clBody {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+  .clCal,
+  .clSide,
+  .clPanel {
+    height: auto;
+    overflow: visible;
+  }
+  .clSide {
+    display: flex;
+    flex-direction: column;
+  }
+  .clGrid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+  .clWk,
+  .clDay.out,
+  .clDay.none {
+    display: none;
+  }
+  .clDay {
+    min-height: 0;
+    border-right: 0;
+  }
+  .clDnum .clFullDate {
+    display: inline;
+  }
+}

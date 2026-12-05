@@ -29,6 +29,7 @@ import { WorkbenchDrawer } from './workbench-drawer.jsx';
 import { ConnectionTools, PendingWrite } from './pending-write.jsx';
 import { WorkspaceBar, WorkspaceNavigation } from './workspace-shell.jsx';
 import { SettingsChannels, SettingsTabs } from './settings-shell.jsx';
+import { CalendarLedger } from './calendar-ledger.jsx';
 
 function Heading({ goals, scope, loading, onScope, onRefresh }) {
   return <div className="wbHeading">
@@ -58,7 +59,7 @@ function GoalOverview({ goals, scope, loading, onScope, onLocate, onOpenWork }) 
           <button type="button" className="wbGoalFilter" id={`wbGoalFilter-${id}`} value={id}
             aria-label={`筛选目标：${name}`} aria-pressed={selected}
             onClick={() => onScope(selected ? '' : id)}>
-            <strong className="wbGoalTitle">{name}</strong>
+            <strong className="wbGoalTitle" title={name}>{name}</strong>
             <span className="wbGoalStats">
               <span><b>{modules}</b> 模块</span><span><b>{matters}</b> 事情</span>
               <span><b>{completed}</b> 已完成事情</span>
@@ -356,6 +357,13 @@ export function mountSelection(page) {
     },
     drawThings(props) { flushSync(() => thingsRoot.render(<WorkThings {...props} />)); },
   };
+}
+
+export function mountCalendarLedger(host) {
+  const root = createRoot(host);
+  host.dataset.ledgerUi = 'react';
+  host.dataset.reactOwned = '';
+  return props => flushSync(() => root.render(<CalendarLedger {...props} />));
 }
 
 export function mount(host) {

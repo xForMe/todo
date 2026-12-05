@@ -122,6 +122,7 @@ async function intercept(context, page) {
       }
       const responses = {
         '/api/session': {}, '/api/items': items, '/api/workbench': snapshot, '/api/priorities': priorities,
+        '/api/calendar-ledger': { today: '2026-11-19', month: '2026-11', prev_month: '2026-10', next_month: '2026-12', days: [], things: [] },
         '/api/sources/follow': [], '/api/sources/suggestions': [], '/api/sources/unmatched': [],
         '/api/plan-history-counts': {}, '/api/decomposition/types': [],
       };
@@ -257,6 +258,7 @@ async function exercise(page, fixture) {
   await page.locator('body:not([data-ui-startup])').waitFor({ state: 'attached' });
   assert.deepEqual(await shellState(), { original: true, native: true, open: false, children: 0, mounted: true },
     'React mounts the original empty source dialog without opening it');
+  await page.getByRole('button', { name: '进入工作台', exact: true }).click();
   await button(page, '目标与事情').click();
   await events.getByRole('heading', { name: thingName, exact: true }).waitFor();
   await goal.selectOption('g2');

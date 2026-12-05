@@ -149,6 +149,7 @@ async function intercept(context, page) {
       if (pathname === '/api/items') itemReads.push(Object.fromEntries(all().map(row => [row.id, row.parent])));
       const responses = {
         '/api/session': {}, '/api/items': all(), '/api/workbench': snapshot(), '/api/priorities': priorities,
+        '/api/calendar-ledger': { today: '2026-11-19', month: '2026-11', prev_month: '2026-10', next_month: '2026-12', days: [], things: [] },
         '/api/sources': [], '/api/sources/follow': [], '/api/sources/suggestions': [], '/api/sources/unmatched': [],
         '/api/plan-history-counts': {},
       };
@@ -221,6 +222,7 @@ async function exercise(page, fixture, screenshots) {
   const persisted = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key) || 'null'), intentKey);
   const waitReady = async eventName => {
     await page.locator('#deleteDrawer[data-react-owned]').waitFor({ state: 'attached' });
+    await page.getByRole('button', { name: '进入工作台', exact: true }).click();
     await workbench.getByRole('button', { name: eventName, exact: true }).waitFor();
   };
   const confirmName = rowName => '确定删除“' + rowName + '”？';
@@ -270,8 +272,8 @@ async function exercise(page, fixture, screenshots) {
   await waitReady(names.parent);
   await workspace.click();
   await events.getByRole('heading', { name: names.source, exact: true }).waitFor();
-  const showCompleted = page.getByRole('checkbox', { name: '显示已完成', exact: true });
-  const watchedOnly = page.getByRole('checkbox', { name: '仅关注', exact: true });
+  const showCompleted = page.getByRole('checkbox', { name: '已完成', exact: true });
+  const watchedOnly = page.getByRole('checkbox', { name: '关注', exact: true });
   assert.equal(await showCompleted.isChecked(), false);
   await watchedOnly.check();
   const openThing = () => events.getByRole('button', { name: '删除事情', exact: true }).click();

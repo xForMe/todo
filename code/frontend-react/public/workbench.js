@@ -1,9 +1,12 @@
 /* Global read snapshot and explicit attention writes. No external adapter calls. */
-let wbSnapshot=null,wbGeneration=0,wbView='home',wbFilter='all',wbScope='',wbEnded=false,wbOnly=false;
+let wbSnapshot=null,wbGeneration=0,wbView='ledger',wbFilter='all',wbScope='',wbEnded=false,wbOnly=false;
+let wbLedgerData=null,wbLedgerMonth='',wbLedgerLoading=false,wbLedgerError='',wbLedgerGeneration=0;
 let wbPages={events:0,attention:0,reviews:0},wbPending=null,wbBusy=false,wbLoading=false,wbError='',wbDetail=null;
 const wbSize=20,wbMain=document.querySelector('main'),wbWork=document.createElement('section');
 wbWork.id='workPage';while(wbMain.firstChild)wbWork.append(wbMain.firstChild);wbMain.append(wbWork);
 const wbHome=document.createElement('section');wbHome.id='globalWorkbench';wbMain.prepend(wbHome);
+const wbLedger=document.createElement('section');wbLedger.id='calendarLedger';wbMain.prepend(wbLedger);
+document.body.dataset.view='ledger';
 const wbDrawer=document.createElement('dialog');wbDrawer.id='workbenchDrawer';wbDrawer.setAttribute('aria-labelledby','wbDetailTitle');document.body.append(wbDrawer);
 function wbItems(){return wbSnapshot?.items||[]}
 function wbGet(id){return wbItems().find(x=>x.id===id)}
@@ -60,15 +63,85 @@ function paintAttention(){
  if(wbSelectionReact)wbDrawThings();
  if(wbEventsReact)wbDrawEvents();
 }
-const wbBaseRender=render;let wbTimer;render=function(){wbBaseRender();paintAttention();clearTimeout(wbTimer);wbTimer=setTimeout(loadWorkbench,100)};
+const wbBaseRender=render;let wbTimer;render=function(){wbBaseRender();paintAttention();clearTimeout(wbTimer);wbTimer=setTimeout(()=>{loadWorkbench();if(wbView==='ledger'||wbLedgerData)loadCalendarLedger(wbLedgerMonth)},100)};
+function drawCalendarLedger(){
+ if(!wbLedgerReact)return;
+ wbLedgerReact({
+  data:wbLedgerData,
+  month:wbLedgerMonth||wbLedgerData?.month||'',
+  loading:wbLedgerLoading,
+  error:wbLedgerError,
+  onMonthChange:month=>{wbLedgerMonth=month;loadCalendarLedger(month)},
+  onRefresh:()=>loadCalendarLedger(wbLedgerMonth),
+  onOpenThing:openLedgerThing,
+  onLocateThing:id=>locateWorkbench(id),
+  onPlanChange:openLedgerPlan,
+  onOpenEvent:openLedgerEvent,
+  onFollowEvent:openLedgerFollow,
+  onEditEvent:openWorkbenchEditor,
+  onEnterWorkspace:()=>showWorkbench('home'),
+ });
+}
+async function loadCalendarLedger(month=wbLedgerMonth){
+ const run=++wbLedgerGeneration;
+ wbLedgerLoading=true;drawCalendarLedger();
+ try{
+  const query=month?'?month='+encodeURIComponent(month):'';
+  const result=await api('/calendar-ledger'+query);
+  if(run!==wbLedgerGeneration)return false;
+  wbLedgerData=result;
+  wbLedgerMonth=result.month||month;
+  wbLedgerError='';
+  if(result.today)todoWorkspaceShell.setDate(result.today);
+  return true;
+ }catch(e){
+  if(run!==wbLedgerGeneration)return false;
+  wbLedgerError=e.message;
+  return false;
+ }finally{
+  if(run===wbLedgerGeneration){wbLedgerLoading=false;drawCalendarLedger()}
+ }
+}
+async function openLedgerThing(id){
+ if(dailyBusy||busy||wbBusy||wbLoading||eventBusy||priorityBusy||moveBusy||deletionBusy)return;
+ if(dailyPending||pendingWrite||wbPending||eventPending||priorityPending||moveIntent||deletionIntent){notify('请先核对尚未完成的保存操作');return}
+ if($('#editor').open)return;
+ if(!await loadWorkbench()){notify('编辑读取失败，请刷新后重试');return}
+ const item=wbGet(id),path=wbPath(item);
+ if(item?.type!=='thing'||!path){notify('事情已不可用或归属变化，请刷新后核对');return}
+ openForm('thing',item.id);
+}
+async function openLedgerEvent(id){
+ if(!get(id)&&!await loadWorkbench()){notify('事件读取失败，请刷新后重试');return}
+ if(get(id)?.type!=='event'){notify('事件已不可用或归属变化，请刷新后核对');return}
+ await openEvent(id);
+}
+async function openLedgerFollow(id){
+ if(!get(id)&&!await loadWorkbench()){notify('事件读取失败，请刷新后重试');return}
+ if(get(id)?.type!=='event'){notify('事件已不可用或归属变化，请刷新后核对');return}
+ await setDailyReview(id,true);
+}
+async function openLedgerPlan(id){
+ if(!get(id)&&!await loadWorkbench()){notify('计划读取失败，请刷新后重试');return}
+ await openPlanChange(id);
+}
+for(const dialogId of ['eventDrawer','dailyDialog','planDialog']){
+ document.getElementById(dialogId)?.addEventListener('close',()=>{if(wbView==='ledger'&&!wbLedgerLoading)loadCalendarLedger(wbLedgerMonth)});
+}
 function setWorkbenchView(view){
  todoDependencies.closeWaiting();
  wbView=view;
+ wbLedger.hidden=view!=='ledger';
  wbHome.hidden=view!=='home';
  wbWork.hidden=view!=='work';
+ document.body.dataset.view=view;
  todoWorkspaceShell.setView(view);
 }
-async function showWorkbench(view){setWorkbenchView(view);await loadWorkbench()}
+async function showWorkbench(view){
+ setWorkbenchView(view);
+ if(view==='ledger')await Promise.all([loadCalendarLedger(wbLedgerMonth),loadWorkbench()]);
+ else await loadWorkbench();
+}
 async function locateWorkbench(id,review=false,isCurrent=()=>true){
  const loaded=await loadWorkbench();
  if(!isCurrent())return;
@@ -214,6 +287,6 @@ async function recoverAttention(){
  finally {wbBusy=false;wbPaintAttentionOperation()}
 }
 const wbPriorityLoad=loadPriorities;loadPriorities=async function(){await wbPriorityLoad();if(wbSnapshot&&priorityData){wbSnapshot.priorities=priorityData;drawWorkbench()}};
-window.addEventListener('focus',()=>{if(wbView==='home'&&!wbBusy)loadWorkbench()});
+window.addEventListener('focus',()=>{if(wbView==='home'&&!wbBusy)loadWorkbench();else if(wbView==='ledger'&&!wbLedgerLoading)loadCalendarLedger(wbLedgerMonth)});
 document.addEventListener('DOMContentLoaded',wbLoadReact,{once:true});
-(async()=>{await api('/session');await showWorkbench('home');await refreshSuggestions()})().catch(e=>{wbError=e.message;drawWorkbench()});
+(async()=>{await api('/session');await showWorkbench('ledger');await refreshSuggestions()})().catch(e=>{wbError=e.message;wbLedgerError=e.message;drawWorkbench();drawCalendarLedger()});

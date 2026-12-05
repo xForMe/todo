@@ -11,7 +11,8 @@ const item = (id, type, parent, name) => ({ id, type, parent, name, version: 1, 
 const items = [item('g', 'goal', null, '合成目标'), item('m', 'module', 'g', '合成模块'), item('t', 'thing', 'm', '合成事情')];
 const priorities = { week: '2026-11-16', items: [] };
 const snapshot = { today: '2026-11-19', items, priorities, branches: [], links: [], attention: [] };
-const data = { '/api/session': {}, '/api/workbench': snapshot, '/api/items': items, '/api/priorities': priorities,
+const ledger = { today: '2026-11-19', month: '2026-11', prev_month: '2026-10', next_month: '2026-12', days: [], things: [] };
+const data = { '/api/session': {}, '/api/workbench': snapshot, '/api/calendar-ledger': ledger, '/api/items': items, '/api/priorities': priorities,
   '/api/plan-history-counts': {}, '/api/sources': [], '/api/sources/suggestions': [], '/api/sources/unmatched': [], '/api/sources/follow': [] };
 
 async function exercise(browser, variant) {
@@ -50,11 +51,13 @@ async function exercise(browser, variant) {
     await page.goto(`${origin}/${query}`);
     const startup = page.locator('#frontendStartup');
     if (react) {
-      await page.locator('#globalWorkbench[data-goal-ui="react"]').waitFor({ state: 'visible' });
+      await page.locator('#calendarLedger[data-ledger-ui="react"]').waitFor({ state: 'visible' });
       assert.equal(await startup.isVisible(), false);
       assert.equal(await page.locator('body[data-ui-startup]').count(), 0);
       assert.ok(await page.locator('#notice').evaluate(host => Object.keys(host).some(key => key.startsWith('__reactContainer$'))),
         'React takes ownership of the existing status host');
+      await page.getByRole('button', { name: '进入工作台', exact: true }).click();
+      await page.locator('#globalWorkbench[data-goal-ui="react"]').waitFor({ state: 'visible' });
       await page.getByRole('button', { name: '目标与事情', exact: true }).click();
       await page.locator('#things .thing').filter({ hasText: '合成事情' }).waitFor();
       await page.locator('#addThing').click();
@@ -71,13 +74,14 @@ async function exercise(browser, variant) {
           `${selector} remains an empty host when startup fails`);
       }
       const main = await page.locator('main').evaluate(host => ({
+        ledger: host.querySelector('#calendarLedger').childElementCount,
         workbench: host.querySelector('#globalWorkbench').childElementCount,
         toolbar: host.querySelector('.toolbar').childElementCount,
         things: host.querySelector('.workspace > .panel:first-child').childElementCount,
         events: host.querySelector('#events').childElementCount,
       }));
-      assert.deepEqual(main, { workbench: 0, toolbar: 0, things: 0, events: 0 },
-        'Unavailable bundle leaves only empty workbench and work-page hosts');
+      assert.deepEqual(main, { ledger: 0, workbench: 0, toolbar: 0, things: 0, events: 0 },
+        'Unavailable bundle leaves only empty ledger, workbench, and work-page hosts');
     }
     assert.deepEqual(bundles, [`${origin}${bundle}`]);
     assert.deepEqual(unexpected, []);

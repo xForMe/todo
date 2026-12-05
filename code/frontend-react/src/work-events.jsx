@@ -64,7 +64,13 @@ function ThingDetails({ thing, actions, watchDisabled }) {
     </div>
     <div className="detail">
       <div className="detailTitle">
-        <div><h1>{name}</h1><HistoryMark id={id} count={history} actions={actions} />{description && <p>{description}</p>}</div>
+        <div>
+          <div className="detailTitleHeading">
+            <h1>{name}</h1>
+            <HistoryMark id={id} count={history} actions={actions} />
+          </div>
+          {description && <p>{description}</p>}
+        </div>
         <ActionButton actions={actions} className="danger" icon="trash" label="删除事情" onAction={() => actions.delete(id)} />
         <ActionButton actions={actions} icon="edit" label="编辑事情" onAction={() => actions.openForm('thing', id)} />
         <span className="wbWatchSlot">

@@ -456,6 +456,18 @@ main {
   min-width:0;
   flex:1
 }
+.detailTitleHeading {
+  display:flex;
+  align-items:center;
+  gap:var(--space-2);
+  min-width:0
+}
+.detailTitleHeading h1 {
+  min-width:0
+}
+.detailTitleHeading .planMark {
+  flex:none
+}
 .detailTitle>button {
   flex-shrink:0
 }
@@ -534,7 +546,7 @@ tbody tr:hover {
   display:flex;
   align-items:start;
   gap:var(--space-3);
-  min-width:200px
+  min-width:160px
 }
 .eventName>div {
   min-width:120px;
@@ -580,25 +592,29 @@ tbody tr:hover {
 .eventTitleWrap .planMark { flex:none }
 .eventActions {
   display:flex;
-  flex-wrap:wrap;
+  flex-wrap:nowrap;
   align-items:center;
-  gap:var(--space-1)
+  gap:0
 }
 .eventActions > button {
   flex:none;
-  width:36px;
-  min-width:36px;
-  height:36px;
-  min-height:36px;
-  padding:var(--space-2);
+  width:26px;
+  min-width:26px;
+  height:26px;
+  min-height:26px;
+  padding:var(--space-1);
   border:0;
   background:transparent
+}
+.eventActions > button svg {
+  width:16px;
+  height:16px
 }
 .eventActions > button:hover { background:var(--gray-100) }
 .eventActions > button:active { background:var(--gray-200) }
 .eventActions > .danger:hover { background:var(--danger-soft) }
 @media(min-width:601px) {
-  .tableWrap td:has(> .eventActions) { padding-top:calc(var(--space-4) - 6px) }
+  .tableWrap td:has(> .eventActions) { padding-top:calc(var(--space-3) - 1px) }
 }
 @media(max-width:600px) {
   .eventTitleWrap .planMark { margin-top:10px }
@@ -1048,7 +1064,8 @@ main {
 }
 .topbar>.navGroup {
   order:3;
-  width:100%
+  width:100%;
+  flex-wrap:wrap
 }
 .topbar>.navGroup button {
   flex:1;
@@ -1150,7 +1167,7 @@ dialog .actions {
 }
 /* Keep action columns readable when the table scrolls inside a narrow panel. */
 .tableWrap table {
-  min-width:880px
+  min-width:740px
 }
 .tableWrap td {
   vertical-align:top
@@ -1209,6 +1226,7 @@ dialog .actions {
 #workPage #events .progressSummary { padding:var(--space-2) var(--space-3); }
 #workPage #events .tableWrap { padding:0 var(--space-3) var(--space-3); }
 #workPage #events th { padding:var(--space-3) var(--space-2); }
+#workPage #events td { padding:var(--space-3) var(--space-2); }
 @media(max-width:600px) {
   #workPage #events .facts { grid-template-columns:1fr; }
   #workPage #events > .detail { padding:var(--space-3); }

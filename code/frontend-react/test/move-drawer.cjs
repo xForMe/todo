@@ -142,6 +142,7 @@ async function intercept(context, page) {
       if (pathname === '/api/workbench') reads.push({ kind: 'workbench', parent: root.parent });
       const responses = {
         '/api/session': {}, '/api/items': items, '/api/workbench': snapshot(), '/api/priorities': priorities,
+        '/api/calendar-ledger': { today: '2026-11-19', month: '2026-11', prev_month: '2026-10', next_month: '2026-12', days: [], things: [] },
         '/api/sources': [], '/api/sources/follow': [], '/api/sources/suggestions': [], '/api/sources/unmatched': [],
         '/api/plan-history-counts': {},
       };
@@ -236,6 +237,7 @@ async function exercise(page, fixture) {
   };
   const waitReady = async () => {
     await page.locator('#moveDrawer[data-react-owned]').waitFor({ state: 'attached' });
+    await page.getByRole('button', { name: '进入工作台', exact: true }).click();
     await page.locator('#globalWorkbench').getByRole('button', { name: `${rootName}（合成负责人）`, exact: true }).waitFor();
   };
   const assertLocation = async (goalId, moduleId, thingName, readSince) => {

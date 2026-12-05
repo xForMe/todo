@@ -140,6 +140,7 @@ async function openFixture(browser, panels = false, { noticeClock = false, bundl
       const values = {
         '/api/session': {}, '/api/items': items, '/api/priorities': priorities,
         [snapshotPath]: readback ? readback(snapshot) : snapshot,
+        '/api/calendar-ledger': { today, month: today.slice(0, 7), prev_month: '2026-10', next_month: '2026-12', days: [], things: [] },
         '/api/plan-history-counts': panels && planCount ? { e0: planCount } : {},
         '/api/sources': [], '/api/sources/suggestions': [], '/api/sources/unmatched': [], '/api/sources/follow': [],
       };
@@ -196,6 +197,7 @@ async function openFixture(browser, panels = false, { noticeClock = false, bundl
     } else await Promise.all([ready, page.goto(url)]);
     if (!bundleGate) {
       await page.locator('body:not([data-ui-startup])').waitFor({ state: 'attached' });
+      await page.getByRole('button', { name: '进入工作台', exact: true }).click();
       await page.locator('#globalWorkbench[data-goal-ui="react"] .wbGoal').first().waitFor();
       await page.waitForFunction(() => !document.querySelector('.wbControls button:disabled'));
     }
@@ -738,6 +740,7 @@ async function exerciseNotice(browser) {
     await tick(2000);
     releaseBundle();
     await page.locator('body:not([data-ui-startup])').waitFor({ state: 'attached' });
+    await page.getByRole('button', { name: '进入工作台', exact: true }).click();
     await page.locator('#globalWorkbench[data-goal-ui="react"]').waitFor();
     assert.deepEqual(await drawer.evaluate(node => ({
       original: node === window.__workbenchFixtureDrawer,

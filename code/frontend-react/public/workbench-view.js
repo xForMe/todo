@@ -1,5 +1,6 @@
 /* Display helpers and same-origin React loader; the controller owns API and state. */
 let wbRenderReact = null;
+let wbLedgerReact = null;
 let wbSelectionReact = null;
 let wbEventsReact = null;
 let wbEventTree = null;
@@ -15,6 +16,7 @@ const wbRequiredReactMounts = [
   'mountModelCatalog', 'mountMatterPlanningSplit', 'mountMatterPrompts', 'mountSettingsShell',
   'mountWorkingMemory', 'mountModuleMemory', 'mountMemoryCandidates', 'mountWorkbenchDrawer',
   'mountPendingWrite', 'mountConnectionTools', 'mountWorkspaceNavigation', 'mountWorkspaceBar',
+  'mountCalendarLedger',
 ];
 
 function wbLoadReact() {
@@ -46,6 +48,7 @@ function wbMountReactFrontend(react) {
   enableReactNotice(react.mountNotice);
   enableReactIconHint(react.mountIconHint);
   wbRenderReact = react.mount(wbHome);
+  wbLedgerReact = react.mountCalendarLedger(wbLedger);
   wbSelectionReact = react.mountSelection(wbWork);
   wbDrawSelection(get(selection.goal), get(selection.module), get(selection.thing));
   todoDependencies.enableReactWaiting(react.mountDependencyWaiting);
@@ -78,6 +81,7 @@ function wbMountReactFrontend(react) {
   mountPendingWrite(react.mountPendingWrite, react.mountConnectionTools);
   todoWorkspaceShell.mount(react.mountWorkspaceNavigation, react.mountWorkspaceBar);
   drawWorkbench();
+  drawCalendarLedger();
 }
 
 function wbMountEventDrawer(mount) {
@@ -182,7 +186,7 @@ function wbThingProps(goal, module, thing) {
     priorityAvailable: !!priorityData, dueOnly: priorityDueOnly, watchedOnly: wbOnly,
     showCompleted: showCompletedThings,
     onShowCompleted: wbSetShowCompleted,
-    watchError: !!wbError, watchDisabled: !!(wbBusy || wbPending || wbError || wbLoading),
+    watchDisabled: !!(wbBusy || wbPending || wbError || wbLoading),
     onDueOnly(value) { priorityDueOnly = value; wbRedrawFilteredThings(); },
     onWatchedOnly(value) { wbOnly = value; wbRedrawFilteredThings(); },
     onSelect: select, onOpen: openForm, onPriority: openPriority, onAttention: setAttention,

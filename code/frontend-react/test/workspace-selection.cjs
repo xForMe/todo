@@ -84,8 +84,9 @@ async function intercept(context, page) {
       };
       const reads = {
         '/api/session': {}, '/api/items': items, '/api/workbench': snapshot, '/api/priorities': priorities,
+        '/api/calendar-ledger': { today: '2026-11-19', month: '2026-11', prev_month: '2026-10', next_month: '2026-12', days: [], things: [] },
         '/api/sources': [], '/api/sources/suggestions': sourceSuggestions, '/api/sources/unmatched': [], '/api/sources/follow': [],
-        '/api/plan-history-counts': {}, '/api/memory/suggestions/syn-source/basis': { items: [] },
+        '/api/plan-history-counts': { t1: 1 }, '/api/memory/suggestions/syn-source/basis': { items: [] },
       };
       if (Object.hasOwn(reads, url.pathname)) return route.fulfill({ json: reads[url.pathname] });
       const id = /^\/api\/events\/([^/]+)\/structure$/.exec(url.pathname)?.[1];
@@ -165,6 +166,20 @@ async function verifyLayout(page, work, modules) {
       return left >= 0 && right <= innerWidth + 1 && width > 0 && height > 0;
     }));
     assert.ok(fits, `workspace regions fit the viewport at ${width}px`);
+    const headingGeometry = await work.evaluate(() => {
+      const title = document.querySelector('#events .detailTitle h1');
+      const mark = document.querySelector('#events .detailTitle .planMark[data-plan="t1"]');
+      if (!title || !mark) return null;
+      const titleRect = title.getBoundingClientRect();
+      const markRect = mark.getBoundingClientRect();
+      return {
+        inlineRight: markRect.left >= titleRect.right - 1,
+        sameRow: markRect.top < titleRect.bottom && markRect.bottom > titleRect.top,
+        withinViewport: markRect.right <= innerWidth + 1,
+      };
+    });
+    assert.deepEqual(headingGeometry, { inlineRight: true, sameRow: true, withinViewport: true },
+      `planMark stays inline to the right of title at ${width}px`);
     const descriptions = await work.locator('#things .thing p').evaluateAll(items => items.map(node => {
       const style = getComputedStyle(node);
       return {
@@ -186,6 +201,7 @@ async function verifyLayout(page, work, modules) {
 async function exercise(page, fixture) {
   await page.goto(`${origin}/`);
   await page.locator('body:not([data-ui-startup])').waitFor({ state: 'attached' });
+  await page.getByRole('button', { name: '进入工作台', exact: true }).click();
   await page.getByRole('button', { name: '目标与事情', exact: true }).click();
   const work = page.locator('#workPage');
   const toolbar = work.locator('.toolbar');
@@ -202,9 +218,9 @@ async function exercise(page, fixture) {
   const visibleNames = () => things.locator('.thing:visible strong').allTextContents();
   const thing = name => things.locator('.thing').filter({ has: page.getByText(name, { exact: true }) });
   const tags = name => thing(name).locator('xpath=preceding-sibling::*[1][contains(@class, "priorityTags")]');
-  const due = panel.getByRole('checkbox', { name: '仅本周待评估', exact: true });
-  const watched = panel.getByRole('checkbox', { name: '仅关注', exact: true });
-  const completed = panel.getByRole('checkbox', { name: '显示已完成', exact: true });
+  const due = panel.getByRole('checkbox', { name: '待评估', exact: true });
+  const watched = panel.getByRole('checkbox', { name: '关注', exact: true });
+  const completed = panel.getByRole('checkbox', { name: '已完成', exact: true });
   const events = work.locator('.workspace > #events.panel');
   const refresh = work.getByRole('button', { name: '刷新数据', exact: true });
   const notice = page.locator('#notice');
@@ -277,6 +293,7 @@ async function exercise(page, fixture) {
   assert.equal(await tags(bothName).locator('.wbWatch').getAttribute('aria-pressed'), 'true');
   assert.equal(await tags('联络合作方').locator('.wbWatch').getAttribute('aria-pressed'), 'false');
   await assertOwnership(page);
+  await events.locator('.detailTitle .planMark[data-plan="t1"]').waitFor();
   await verifyLayout(page, work, modules);
 
   await modules.getByText('产品交付', { exact: true }).click();
